@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}Students & Administrators | Learnova{% endblock %}
+{% block head_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">{% endblock %}
+{% block nav %}{% set nav_variant = 'admin' %}{% set nav_active = 'people' %}{% include '_nav.html' %}{% endblock %}
+
+{% block content %}
+<main class="page admin-main">
+  <a class="back-link" href="{{ url_for('admin_dashboard') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>Back to dashboard</a>
+  <header class="admin-heading reveal"><h1>People</h1><p>Manage student accounts and administrators.</p></header>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}<div class="flash {{ 'error' if category == 'error' else '' }}">{{ message }}</div>{% endfor %}
+  {% endwith %}
+
+  <div class="people-switch segmented" role="tablist" aria-label="Choose people section">
+    <button class="people-tab active" id="studentsTab" type="button" role="tab" aria-selected="true" aria-controls="studentsPanel" data-panel="studentsPanel">
+      Students <span class="count">{{ students|length }}</span>
+    </button>
+    <button class="people-tab" id="adminsTab" type="button" role="tab" aria-selected="false" aria-controls="adminsPanel" data-panel="adminsPanel">
+      Administrators <span class="count">{{ admins|length }}</span>
+    </button>
+  </div>
+
+  <section class="panel card people-panel" id="studentsPanel" role="tabpanel" aria-labelledby="studentsTab">
+    <h2>Students ({{ students|length }})</h2>
+    {% if students %}
+    <div class="table-wrap"><table class="students-table">
+      <thead><tr><th>Student</th><th>Email address</th><th>Joined</th><th>Account status</th><th>Learning</th><th>Manage account</th></tr></thead>
+      <tbody>
+      {% for user in students %}
+        <tr>
+          <td class="name">{{ user.full_name }}</td>
+          <td>{{ user.email }}</td>
+          <td class="muted">{{ user.created_at }}</td>
+          <td><span class="status {{ 'active' if user.is_active else 'inactive' }}">{{ 'Active' if user.is_active else 'Inactive' }}</span></td>
+          <td><a class="btn btn-soft btn-sm" href="{{ url_for('admin_user_learning', user_id=user.id) }}">View learning</a></td>
+          <td>
+            <div class="actions">
+              <form class="inline-form confirm-form" method="post" action="{{ url_for('admin_toggle_user_active', user_id=user.id) }}"
+                    data-title="{{ 'Deactivate' if user.is_active else 'Activate' }} student account?"
+                    data-message="{{ 'Deactivate' if user.is_active else 'Activate' }} {{ user.full_name }}'s account? {{ 'They will be signed out and blocked from Learnova.' if user.is_active else 'They will be able to sign in again.' }}"
+                    data-confirm="{{ 'Yes, deactivate' if user.is_active else 'Yes, activate' }}"
+                    data-style="{{ 'danger' if user.is_active else 'normal' }}">
+                <button class="btn btn-sm {{ 'btn-danger' if user.is_active else 'btn-soft' }}" type="submit">{{ 'Deactivate' if user.is_active else 'Activate' }}</button>
+              </form>
+              <a class="btn btn-soft btn-sm" href="{{ url_for('admin_user_edit', user_id=user.id) }}">Edit</a>
+              <form class="inline-form confirm-form" method="post" action="{{ url_for('admin_user_delete', user_id=user.id) }}"
+                    data-title="Delete student account?"
+                    data-message="Delete {{ user.full_name }} and their associated enrollment and learning records? This cannot be undone."
+                    data-confirm="Yes, delete" data-style="danger">
+                <button class="btn btn-sm btn-danger hold-delete" type="submit" aria-label="Hold to delete {{ user.full_name }}"><span class="hold-delete-label">Hold to delete</span><span class="hold-delete-progress" aria-hidden="true"></span></button>
+              </form>
+              <form class="inline-form confirm-form" method="post" action="{{ url_for('admin_promote_user', user_id=user.id) }}"
+                    data-title="Promote student to administrator?"
+                    data-message="Promote {{ user.full_name }} to Administrator? They will gain access to the admin portal."
+                    data-confirm="Yes, promote" data-style="normal">
+                <button class="btn btn-sm" type="submit">Change to Admin</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}<div class="empty">No student accounts yet.</div>{% endif %}
+  </section>
+
+  <section class="panel card people-panel" id="adminsPanel" role="tabpanel" aria-labelledby="adminsTab" hidden>
+    <h2>Administrators ({{ admins|length }})</h2>
+    {% if admins %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Name</th><th>Email</th><th>Joined</th><th>Role</th><th>Action</th></tr></thead>
+      <tbody>
+      {% for user in admins %}
+        <tr>
+          <td class="name">{{ user.full_name }}</td>
+          <td>{{ user.email }}</td>
+          <td class="muted">{{ user.created_at }}</td>
+          <td><span class="role">Administrator</span></td>
+          <td>
+            {% if user.id != session.get('user_id') %}
+            <form class="inline-form confirm-form" method="post" action="{{ url_for('admin_demote_user', user_id=user.id) }}"
+                  data-title="Change administrator back to student?"
+                  data-message="Change {{ user.full_name }} back to a Student account? They will lose access to the admin portal."
+                  data-confirm="Yes, change to student" data-style="normal">
+              <button class="btn btn-soft btn-sm" type="submit">Change to Student</button>
+            </form>
+            {% else %}<span class="muted">Current account</span>{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}<div class="empty">No administrator accounts found.</div>{% endif %}
+  </section>
+</main>
+{% endblock %}
+
+{% block scripts %}
+
+
+<div class="modal-backdrop" id="confirmBackdrop" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+  <div class="modal">
+    <div class="modal-icon">?</div>
+    <h3 id="confirmTitle">Please confirm</h3>
+    <p id="confirmMessage">Are you sure you want to continue?</p>
+    <div class="modal-actions">
+      <button type="button" class="cancel" id="cancelConfirm">Cancel</button>
+      <button type="button" class="confirm" id="acceptConfirm">Confirm</button>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  const tabs = Array.from(document.querySelectorAll('.people-tab'));
+  const panels = Array.from(document.querySelectorAll('.people-panel'));
+
+  function activateTab(tab) {
+    const panelId = tab.dataset.panel;
+    tabs.forEach(item => {
+      const selected = item === tab;
+      item.classList.toggle('active', selected);
+      item.setAttribute('aria-selected', selected ? 'true' : 'false');
+      item.tabIndex = selected ? 0 : -1;
+    });
+    panels.forEach(panel => { panel.hidden = panel.id !== panelId; });
+    try { sessionStorage.setItem('learnova.people.activeTab', panelId); } catch (_) {}
+  }
+
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => activateTab(tab));
+    tab.addEventListener('keydown', event => {
+      if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+        event.preventDefault();
+        const step = event.key === 'ArrowRight' ? 1 : -1;
+        const next = tabs[(index + step + tabs.length) % tabs.length];
+        activateTab(next);
+        next.focus();
+      }
+    });
+  });
+
+  try {
+    const saved = sessionStorage.getItem('learnova.people.activeTab');
+    const savedTab = tabs.find(tab => tab.dataset.panel === saved);
+    if (savedTab) activateTab(savedTab);
+    else if (tabs[0]) activateTab(tabs[0]);
+  } catch (_) { if (tabs[0]) activateTab(tabs[0]); }
+})();
+</script>
+<script>
+(() => {
+  const backdrop = document.getElementById('confirmBackdrop');
+  const title = document.getElementById('confirmTitle');
+  const message = document.getElementById('confirmMessage');
+  const accept = document.getElementById('acceptConfirm');
+  const cancel = document.getElementById('cancelConfirm');
+  let pendingForm = null;
+
+  document.querySelectorAll('.confirm-form').forEach(form => {
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      pendingForm = form;
+      title.textContent = form.dataset.title || 'Please confirm';
+      message.textContent = form.dataset.message || 'Are you sure you want to continue?';
+      accept.textContent = form.dataset.confirm || 'Confirm';
+      accept.classList.toggle('danger', form.dataset.style === 'danger');
+      backdrop.classList.add('open');
+      accept.focus();
+    });
+  });
+
+  function closeModal() {
+    backdrop.classList.remove('open');
+    pendingForm = null;
+  }
+
+  cancel.addEventListener('click', closeModal);
+  backdrop.addEventListener('click', event => {
+    if (event.target === backdrop) closeModal();
+  });
+  accept.addEventListener('click', () => {
+    if (pendingForm) pendingForm.submit();
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && backdrop.classList.contains('open')) closeModal();
+  });
+})();
+</script>
+<script>(()=>{const HOLD_MS=1250;document.querySelectorAll('.hold-delete').forEach(button=>{const form=button.closest('form'),fill=button.querySelector('.hold-delete-progress'),label=button.querySelector('.hold-delete-label');let start=0,frame=0,active=false,completed=false;const reset=()=>{active=false;cancelAnimationFrame(frame);button.classList.remove('is-holding');fill.style.width='0%';if(!completed)label.textContent='Hold to delete'};const animate=now=>{if(!active)return;const p=Math.min(1,(now-start)/HOLD_MS);fill.style.width=`${p*100}%`;if(p>=1){active=false;completed=true;button.classList.remove('is-holding');button.classList.add('is-deleted');label.textContent='Delete ready';form.dataset.holdDeleteComplete='true';form.requestSubmit(button);return}frame=requestAnimationFrame(animate)};button.addEventListener('contextmenu',e=>e.preventDefault());button.addEventListener('pointerdown',e=>{if(e.button!==0&&e.pointerType==='mouse')return;e.preventDefault();active=true;completed=false;start=performance.now();button.classList.add('is-holding');label.textContent='Keep holding…';try{button.setPointerCapture(e.pointerId)}catch(_){}frame=requestAnimationFrame(animate)});['pointerup','pointercancel','lostpointercapture','pointerleave'].forEach(n=>button.addEventListener(n,()=>{if(active)reset()}));form.addEventListener('submit',e=>{if(form.dataset.holdDeleteComplete==='true'){delete form.dataset.holdDeleteComplete;return}e.preventDefault();if(!completed){reset();label.textContent='Hold to delete'}},true)})})();</script>{% endblock %}

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Admin Overview | Learnova{% endblock %}
+{% block head_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">{% endblock %}
+{% block nav %}{% set nav_variant = 'admin' %}{% set nav_active = 'overview' %}{% include '_nav.html' %}{% endblock %}
+
+{% block content %}
+<main class="page admin-main">
+  <header class="admin-heading reveal">
+    <h1>Good to see you, {{ session.get('name', 'Administrator') }}.</h1>
+    <p>Here's what's happening across your learning platform.</p>
+  </header>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}<div class="flash {{ 'error' if category == 'error' else '' }}">{{ message }}</div>{% endfor %}
+  {% endwith %}
+
+  <section class="stats stats-4" data-stagger>
+    <article class="stat card"><span>Total courses</span><strong data-count="{{ course_count }}">{{ course_count }}</strong></article>
+    <article class="stat card"><span>Published courses</span><strong data-count="{{ published_count }}">{{ published_count }}</strong></article>
+    <article class="stat card"><span>Students</span><strong data-count="{{ student_count }}">{{ student_count }}</strong></article>
+    <article class="stat card"><span>Administrators</span><strong data-count="{{ admin_count }}">{{ admin_count }}</strong></article>
+  </section>
+
+  <section class="panels" data-stagger>
+    <article class="panel card lift">
+      <div>
+        <div class="panel-heading"><span class="panel-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5Z"/><path d="M4 19a2 2 0 0 1 2-2h13"/></svg></span><h2>Manage your courses</h2></div>
+        <p>Create and manage learning experiences, organize topics and lessons, add videos, and build quizzes for students.</p>
+      </div>
+      <div class="actions"><a class="btn" href="{{ url_for('admin_courses') }}">Open courses</a></div>
+    </article>
+
+    <article class="panel card lift violet">
+      <div>
+        <div class="panel-heading"><span class="panel-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.2-5 6.5-5s5.7 1.6 6.5 5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 15.4c1.6.7 2.6 2.2 3 4.6"/></svg></span><h2>Manage users</h2></div>
+        <p>View student and administrator accounts and manage their access.</p>
+      </div>
+      <div class="actions"><a class="btn" href="{{ url_for('admin_users') }}">View users</a></div>
+    </article>
+  </section>
+</main>
+{% endblock %}

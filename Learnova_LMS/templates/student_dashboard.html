@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}Learnova | Student Dashboard{% endblock %}
+{% block head_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">{% endblock %}
+
+{% block nav %}{% set nav_variant = 'student' %}{% set nav_active = 'home' %}{% include '_nav.html' %}{% endblock %}
+
+{% block content %}
+<main class="page dash">
+  {% if is_admin_preview %}
+    <div class="preview-note"><span></span>Admin preview · You are viewing the student experience <a href="{{ url_for('admin_dashboard') }}">Back to admin portal</a></div>
+  {% endif %}
+
+  <header class="page-heading reveal">
+    <h1>Welcome back, {{ student_name.split(' ')[0] }}.</h1>
+    <p>Keep building your skills, one lesson at a time.</p>
+  </header>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}{% for category, message in messages %}
+      <div class="flash {{ 'error' if category == 'error' else '' }}">{{ message }}</div>
+    {% endfor %}{% endif %}
+  {% endwith %}
+
+  <section class="welcome reveal" style="animation-delay:.08s">
+    <div>
+      <h2>Small steps. Big possibilities.</h2>
+      <p>Continue a course you have started or explore new learning paths chosen to help you level up.</p>
+    </div>
+  </section>
+
+  <section class="stats" data-stagger>
+    <article class="stat card"><div class="stat-top"><span>Courses enrolled</span><span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5Z"/><path d="M4 19a2 2 0 0 1 2-2h13"/></svg></span></div><strong data-count="{{ enrolled_count }}">{{ enrolled_count }}</strong><small>Your active learning journey</small></article>
+    <article class="stat card"><div class="stat-top"><span>Courses completed</span><span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5-6"/></svg></span></div><strong data-count="{{ completed_count }}">{{ completed_count }}</strong><small>Courses completed successfully</small></article>
+    <article class="stat card"><div class="stat-top"><span>Ready to explore</span><span class="stat-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.2 5.6L20 11l-5.8 2.4L12 19l-2.2-5.6L4 11l5.8-2.4L12 3Z"/></svg></span></div><strong data-count="{{ available_count }}">{{ available_count }}</strong><small>Published courses available to you</small></article>
+  </section>
+
+  <section class="section" id="my-courses">
+    <div class="section-head"><div><h2>My courses</h2><p>Pick up where you left off and track your learning progress.</p></div></div>
+    {% if enrolled_courses %}
+      <div class="course-grid" data-stagger>
+      {% for course in enrolled_courses %}
+        <article class="course card lift">
+          <div class="course-art cover cover--{{ course.banner_theme or 'green' }}">
+            <span class="tag">{{ course.category or 'Course' }}</span><span class="art-title">{{ course.title }}</span>
+          </div>
+          <div class="course-body">
+            <div class="meta"><span>{{ course.category or 'Learning path' }}</span><span class="badge info">In progress</span></div>
+            <h3>{{ course.title }}</h3>
+            <p class="desc">{{ course.description or 'Continue learning and build your skills one lesson at a time.' }}</p>
+            <div class="progress-meta"><span>{{ course.completed_lessons }} / {{ course.total_lessons }} lessons</span><strong>{{ course.progress_percent }}%</strong></div>
+            <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ course.progress_percent }}" aria-label="Progress in {{ course.title }}"><span style="--value:{{ course.progress_percent }}%"></span></div>
+            <a class="btn btn-block action" href="{{ url_for('course_detail', course_slug=course.slug) }}">Continue learning</a>
+          </div>
+        </article>
+      {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty"><strong>Your learning journey starts here.</strong>You haven't enrolled in a course yet. Explore the available courses below and choose your first one.</div>
+    {% endif %}
+  </section>
+
+  <section class="section" id="explore">
+    <div class="section-head"><div><h2>Explore popular courses</h2><p>Handpicked learning paths to help you level up.</p></div></div>
+    {% if explore_courses %}
+      <div class="toolbar">
+        <div class="filters" id="courseFilters"><button type="button" class="chip filter-btn active" data-filter="all">All courses</button></div>
+        <label class="search-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="courseSearch" type="search" placeholder="Search courses" aria-label="Search courses"></label>
+      </div>
+      <div class="course-grid" id="exploreGrid">
+      {% for course in explore_courses %}
+        <article class="course card lift explore-card" data-category="{{ (course.category or 'Course')|lower }}" data-search="{{ (course.title ~ ' ' ~ (course.description or '') ~ ' ' ~ (course.category or '') ~ ' ' ~ (course.level or ''))|lower }}">
+          <div class="course-art cover cover--{{ course.banner_theme or 'green' }}">
+            <span class="tag">Course</span><span class="art-title">{{ course.title }}</span>
+          </div>
+          <div class="course-body">
+            <div class="meta"><span>{{ course.category or 'Learning path' }}</span><span class="badge violet">{{ course.level or 'All levels' }}</span></div>
+            <h3>{{ course.title }}</h3>
+            <p class="desc">{{ course.description or 'A practical course designed to help you learn step by step.' }}</p>
+            <div class="meta"><span>{{ course.total_lessons }} lessons</span><span>Self-paced</span></div>
+            <form class="enroll-form" method="POST" action="{{ url_for('student_enroll_course', course_id=course.id) }}" data-course-title="{{ course.title|e }}">
+              <button class="btn btn-secondary btn-block action" type="submit">Enroll now</button>
+            </form>
+          </div>
+        </article>
+      {% endfor %}
+      </div>
+      <div class="empty" id="noSearchResults" style="display:none;margin-top:14px"><strong>No matching courses found.</strong>Try another course name or category.</div>
+    {% else %}
+      <div class="empty"><strong>You're all caught up!</strong>There are no other published courses available right now. Check back when new courses are added.</div>
+    {% endif %}
+  </section>
+</main>
+
+<div class="modal-backdrop" id="enrollModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal">
+    <div class="modal-icon">✓</div>
+    <h2 id="modalTitle">Confirm your enrollment</h2>
+    <p>Are you sure you want to enroll in <span class="modal-course" id="modalCourseName">this course</span>? Your enrollment will be saved and you'll be taken to the course learning page.</p>
+    <div class="modal-actions">
+      <button type="button" class="cancel-btn" id="cancelEnroll">Not now</button>
+      <button type="button" class="confirm-btn" id="confirmEnroll">Confirm enrollment</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  let pendingForm = null;
+  const modal = document.getElementById('enrollModal');
+  const courseName = document.getElementById('modalCourseName');
+  const confirmButton = document.getElementById('confirmEnroll');
+
+  document.querySelectorAll('.enroll-form').forEach(form => {
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      pendingForm = form;
+      courseName.textContent = form.dataset.courseTitle || 'this course';
+      modal.classList.add('show');
+      setTimeout(() => confirmButton.focus(), 40);
+    });
+  });
+
+  function closeModal() {
+    modal.classList.remove('show');
+    pendingForm = null;
+  }
+  document.getElementById('cancelEnroll').addEventListener('click', closeModal);
+  modal.addEventListener('click', event => { if (event.target === modal) closeModal(); });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && modal.classList.contains('show')) closeModal();
+  });
+  confirmButton.addEventListener('click', () => {
+    if (!pendingForm) return;
+    confirmButton.disabled = true;
+    confirmButton.textContent = 'Enrolling...';
+    pendingForm.submit();
+  });
+
+  // Build category filter buttons from the courses returned by Flask.
+  const cards = Array.from(document.querySelectorAll('.explore-card'));
+  const filterContainer = document.getElementById('courseFilters');
+  const searchInput = document.getElementById('courseSearch');
+  const noResults = document.getElementById('noSearchResults');
+  if (filterContainer && cards.length) {
+    const categories = [...new Set(cards.map(card => card.dataset.category).filter(Boolean))];
+    categories.forEach(category => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'chip filter-btn';
+      button.dataset.filter = category;
+      button.textContent = category.charAt(0).toUpperCase() + category.slice(1);
+      filterContainer.appendChild(button);
+    });
+    let activeFilter = 'all';
+    function applyFilters() {
+      const query = (searchInput?.value || '').trim().toLowerCase();
+      let visible = 0;
+      cards.forEach(card => {
+        const categoryMatch = activeFilter === 'all' || card.dataset.category === activeFilter;
+        const searchMatch = (card.dataset.search || '').includes(query);
+        const show = categoryMatch && searchMatch;
+        const wasHidden = card.hidden;
+        card.hidden = !show;
+        if (show && wasHidden) { card.style.animation = 'none'; card.offsetWidth; card.style.animation = 'rise .5s cubic-bezier(.22,1,.36,1) both'; }
+        if (show) visible++;
+      });
+      if (noResults) noResults.style.display = visible ? 'none' : '';
+    }
+    filterContainer.addEventListener('click', event => {
+      const button = event.target.closest('[data-filter]');
+      if (!button) return;
+      activeFilter = button.dataset.filter;
+      filterContainer.querySelectorAll('.filter-btn').forEach(item => item.classList.toggle('active', item === button));
+      applyFilters();
+    });
+    searchInput?.addEventListener('input', applyFilters);
+  }
+})();
+</script>
+{% endblock %}

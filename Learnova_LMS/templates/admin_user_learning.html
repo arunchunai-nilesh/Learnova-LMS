@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Student learning records | Learnova{% endblock %}
+{% block head_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">{% endblock %}
+{% block nav %}{% set nav_variant = 'admin' %}{% set nav_active = 'people' %}{% include '_nav.html' %}{% endblock %}
+
+{% block content %}
+<main class="page admin-main">
+  <a class="back-link" href="{{ url_for('admin_users') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>Back to people</a>
+  <header class="admin-heading reveal"><h1>Learning overview</h1><p>Review this student's enrollments, progress, assessment results and certificates.</p></header>
+  {% with messages = get_flashed_messages(with_categories=true) %}{% for category, message in messages %}<div class="flash {{ 'error' if category == 'error' else '' }}">{{ message }}</div>{% endfor %}{% endwith %}
+
+  {% set active_section = request.args.get('section', 'records') %}
+  {% if active_section not in ['records', 'quizzes', 'activity'] %}{% set active_section = 'records' %}{% endif %}
+
+  <section class="identity card">
+    <h2>{{ student.full_name }}</h2><p>{{ student.email }} · Joined {{ student.created_at }}</p>
+    <span class="badge {{ 'danger' if not student.is_active else '' }}">{{ 'Active account' if student.is_active else 'Inactive account' }}</span>
+  </section>
+
+  <section class="stats stats-4" data-stagger>
+    <div class="stat card"><span>Enrolled courses</span><strong>{{ summary.enrolled_courses }}</strong></div>
+    <div class="stat card"><span>Average recorded progress</span><strong>{{ summary.average_progress }}%</strong></div>
+    <div class="stat card"><span>Quiz attempts</span><strong>{{ summary.quiz_attempts }}</strong></div>
+    <div class="stat card"><span>Certificates issued</span><strong>{{ summary.certificates }}</strong></div>
+  </section>
+
+
+  <div class="record-layout">
+    <nav class="rail card" aria-label="Student record navigation">
+      <a class="tab-link records-tab {{ 'active' if active_section == 'records' else '' }}" href="{{ url_for('admin_user_learning', user_id=student.id, section='records') }}"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span><span>Records &amp; certificates</span></a>
+      <a class="tab-link quizzes-tab {{ 'active' if active_section == 'quizzes' else '' }}" href="{{ url_for('admin_user_learning', user_id=student.id, section='quizzes') }}"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5-6"/></svg></span><span>Quiz attempts &amp; marks</span></a>
+      <a class="tab-link activity-tab {{ 'active' if active_section == 'activity' else '' }}" href="{{ url_for('admin_user_learning', user_id=student.id, section='activity') }}"><span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span>Recent activity</span></a>
+    </nav>
+    <div class="tab-content">
+      {% if active_section == 'records' %}
+      <section class="panel card">
+        <h2>Records &amp; certificates</h2>
+        <p class="section-note">Course enrollments, lesson completion and certificates issued to this student.</p>
+        <h3 class="subheading">Enrolled courses &amp; progress</h3>
+        {% if courses %}<div class="table-wrap"><table><thead><tr><th>Course</th><th>Enrollment</th><th>Lessons</th><th>Progress</th><th>Completed</th></tr></thead><tbody>
+          {% for course in courses %}<tr>
+            <td class="strong">{{ course.course_title }}</td><td>{{ course.enrolled_at }}<br><span class="muted">{{ course.enrollment_status }}</span></td>
+            <td>{{ course.lessons_completed }} / {{ course.lessons_total }}</td>
+            <td><strong>{{ '%.1f'|format(course.completion_percentage|float) }}%</strong><div class="bar bar-cell"><span style="--value:{{ [0, [100, course.completion_percentage|float]|min]|max }}%"></span></div></td>
+            <td>{{ course.completed_at or '—' }}</td>
+          </tr>{% endfor %}
+        </tbody></table></div>{% else %}<div class="empty">This student has not enrolled in any courses yet.</div>{% endif %}
+
+        <h3 class="subheading spaced">Certificates</h3>
+        {% if certificates %}<div class="table-wrap"><table><thead><tr><th>Course</th><th>Certificate code</th><th>Issued</th><th>Status</th></tr></thead><tbody>
+          {% for certificate in certificates %}<tr><td class="strong">{{ certificate.course_title }}</td><td>{{ certificate.certificate_code }}</td><td>{{ certificate.issued_at }}</td><td><span class="pill {{ 'fail' if certificate.status != 'valid' else '' }}">{{ certificate.status }}</span></td></tr>{% endfor %}
+        </tbody></table></div>{% else %}<div class="empty">No certificates have been issued.</div>{% endif %}
+      </section>
+      {% elif active_section == 'quizzes' %}
+      <section class="panel card">
+        <h2>Quiz attempts &amp; marks</h2>
+        <p class="section-note">Every recorded attempt, including the score, percentage and pass/fail result.</p>
+        {% if quiz_attempts %}<div class="table-wrap"><table><thead><tr><th>Quiz</th><th>Course</th><th>Score</th><th>Percentage</th><th>Result</th><th>Submitted</th></tr></thead><tbody>
+          {% for attempt in quiz_attempts %}<tr>
+            <td class="strong">{{ attempt.quiz_title }}</td><td>{{ attempt.course_title }}</td><td>{{ attempt.score }} / {{ attempt.total_points }}</td>
+            <td>{{ '%.2f'|format(attempt.percentage|float) if attempt.percentage is not none else '—' }}{% if attempt.percentage is not none %}%{% endif %}</td>
+            <td><span class="pill {{ 'fail' if not attempt.passed else '' }}">{{ 'Passed' if attempt.passed else 'Not passed' }}</span></td><td>{{ attempt.submitted_at }}</td>
+          </tr>{% endfor %}
+        </tbody></table></div>{% else %}<div class="empty">No quiz attempts have been recorded.</div>{% endif %}
+      </section>
+      {% else %}
+      <section class="panel card">
+        <h2>Recent activity</h2>
+        <p class="section-note">Recent login, logout and other recorded actions associated with this student.</p>
+        {% if activity_logs %}<div class="table-wrap"><table><thead><tr><th>Action</th><th>Entity</th><th>Details</th><th>Date</th></tr></thead><tbody>
+          {% for log in activity_logs %}<tr><td class="strong">{{ log.action }}</td><td>{{ log.entity_type }}{% if log.entity_id %} #{{ log.entity_id }}{% endif %}</td><td>{{ log.details if log.details else '—' }}</td><td>{{ log.created_at }}</td></tr>{% endfor %}
+        </tbody></table></div>{% else %}<div class="empty">No audit activity is recorded for this student.</div>{% endif %}
+      </section>
+      {% endif %}
+    </div>
+  </div>
+</main>
+{% endblock %}

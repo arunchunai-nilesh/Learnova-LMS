@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ course.title }} | Learnova</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/course.css') }}">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="{{ url_for('home') }}"><b>L</b> learnova</a>
+  <div class="course-name"><small>MY LEARNING</small><strong>{{ course.title }}</strong></div>
+  <a class="dash-link" href="{{ url_for('student_dashboard') }}">Dashboard</a>
+</header>
+
+<div class="layout">
+<aside class="sidebar">
+  <a class="back" href="{{ url_for('home') }}">← Back to courses</a>
+  <div class="course-mini">
+    <div class="course-icon">{ }</div>
+    <div><small>{{ course.category or 'LEARNOVA' }} · {{ course.level or 'BEGINNER' }}</small><b>{{ course.title }}</b></div>
+  </div>
+  <div class="progress-label"><span>YOUR PROGRESS</span><b id="progressText">0%</b></div>
+  <div class="progress"><span id="progressBar"></span></div>
+  <p class="side-heading">COURSE CONTENT</p>
+
+  {% set ns = namespace(item_count=0) %}
+  {% for unit in units %}
+    <div class="unit">UNIT {{ "%02d"|format(loop.index) }} · {{ unit.title|upper }}</div>
+    {% for lesson in unit.lessons %}
+      {% set ns.item_count = ns.item_count + 1 %}
+      <button class="lesson {% if ns.item_count == 1 %}active{% endif %}" data-kind="lesson" data-id="lesson-{{ lesson.id }}">
+        <span class="lesson-mark">○</span><span><b>{{ lesson.title }}</b><small>Video / reading lesson</small></span>
+      </button>
+    {% endfor %}
+    {% for quiz in unit.quizzes %}
+      {% set ns.item_count = ns.item_count + 1 %}
+      <button class="lesson" data-kind="quiz" data-id="quiz-{{ quiz.id }}">
+        <span class="lesson-mark">✎</span><span><b>{{ quiz.title }}</b><small>Assessment · {{ quiz.questions|length }} questions</small></span>
+      </button>
+    {% endfor %}
+  {% endfor %}
+  {% if ns.item_count == 0 %}
+    <p class="empty-side">The administrator hasn't added lessons or quizzes yet.</p>
+  {% endif %}
+  <div class="side-tip">✦ <span><b>Keep learning</b><small>Small steps make big progress.</small></span></div>
+</aside>
+
+<main class="main">
+  <div class="crumb">My learning　/　{{ course.title }}　/　<b id="crumb">Course content</b></div>
+  <div class="heading">
+    <div><small>YOUR LEARNING SPACE</small><h1 id="title">{{ course.title }}</h1><p id="subtitle">{{ course.description or 'Choose a lesson from the course menu to begin.' }}</p></div>
+    <span id="count">{{ ns.item_count }} learning items</span>
+  </div>
+
+  <section class="video-card" id="videoCard" hidden>
+    <div class="video" id="videoContainer">
+      <div class="video-placeholder">Select a lesson to view its video</div>
+    </div>
+    <div class="video-meta">● COURSE VIDEO <span id="duration">Lesson</span></div>
+  </section>
+
+  <section class="lesson-content" id="lessonContent">
+    <h2>Welcome to {{ course.title }}</h2>
+    <p>Select a topic or lesson from the sidebar to start learning.</p>
+    <div class="callout"><b>✦ Your learning space</b><p>Your lessons, videos and quizzes are organized in the course menu.</p></div>
+  </section>
+
+  <section class="quiz" id="quizPanel" hidden>
+    <small>COURSE ASSESSMENT</small><h2 id="quizTitle">Check your understanding</h2>
+    <p id="quizDescription">Choose an answer for each question, then submit to see your score.</p>
+    <form id="quizForm"></form>
+    <div class="result" id="result" hidden></div>
+  </section>
+
+  <div class="controls">
+    <button id="previous" disabled>← Previous</button>
+    <button class="complete" id="complete" disabled>Mark as complete ✓</button>
+    <button class="primary" id="next" disabled>Next →</button>
+  </div>
+  <p class="demo-note">LEARNOVA LEARNING SPACE · Course content provided by your instructor.</p>
+</main>
+</div>
+
+<script id="courseData" type="application/json">{{ units|tojson }}</script>
+<script src="{{ url_for('static', filename='js/course_dynamic.js') }}" defer></script>
+</body></html>

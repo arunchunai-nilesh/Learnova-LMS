@@ -1,0 +1,626 @@
+{% extends "base.html" %}
+{% block title %}Course Content | Learnova Admin{% endblock %}
+{% block head_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/builder.css') }}">{% endblock %}
+{% block body_class %}studio{% endblock %}
+{% block aura %}{% endblock %}
+{% block nav %}
+<header class="nav">
+  <div class="nav-inner studio-nav">
+    <a class="brand" href="{{ url_for('admin_dashboard') }}"><span class="brand-mark">L</span><span class="brand-text">learnova</span></a>
+    <div class="top-center"><small id="topModeLabel">Admin course studio</small><strong>{{ course.title }}</strong></div>
+    <div class="nav-end top-actions">
+      <button class="view-switch" id="viewModeSwitch" type="button" role="switch" aria-checked="false" aria-label="Student preview"><span class="vs-label vs-edit">Editing</span><span class="switch-track"><span class="switch-knob"></span></span><span class="vs-label vs-student">Student view</span></button>
+      <span class="badge top-chip" id="topModeChip">Admin editor</span>
+      {% include '_theme_switch.html' %}
+      <a class="btn btn-secondary btn-sm admin-panel-link" href="{{ url_for('admin_dashboard') }}">Admin panel</a>
+    </div>
+  </div>
+</header>
+{% endblock %}
+
+{% block content %}
+<div class="shell">
+  <aside class="structure">
+    <a class="back-link" href="{{ url_for('admin_courses') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>All courses</a>
+    <div class="course-card">
+      <div class="course-kicker">Current course · {{ course.level or 'All levels' }}</div>
+      <h2>{{ course.title }}</h2>
+      <p>{{ course.description or 'Build and organize the learning experience for this course.' }}</p>
+      <div class="course-stats">
+        <span class="stat-pill">{{ units|length }} sections</span>
+        <span class="stat-pill">Admin</span>
+      </div>
+    </div>
+
+    <div class="structure-head"><strong>Learning path</strong><span>{{ units|length }} sections</span></div>
+    <nav id="adminCourseNav" aria-label="Course structure">
+      {% for unit in units %}
+      <div class="unit-block">
+        <div class="section-row">
+          <button class="section-toggle is-open" type="button" aria-expanded="true" aria-controls="section-content-{{ unit.id }}">
+            <span class="section-number">{{ loop.index }}</span>
+            <span class="section-heading-copy"><small>Section {{ loop.index }}</small><strong>{{ unit.title }}</strong></span>
+            <span class="flower-mark" aria-hidden="true"><i class="petal p1"></i><i class="petal p2"></i><i class="petal p3"></i><i class="petal p4"></i><i class="petal p5"></i><i class="petal p6"></i><i class="flower-core"></i></span>
+          </button>
+          <details class="section-menu admin-only">
+            <summary aria-label="Section actions" title="Edit or delete section">•••</summary>
+            <div class="section-menu-pop">
+              <form method="POST" action="{{ url_for('admin_unit_edit',unit_id=unit.id) }}">
+                <label>Section name</label>
+                <input name="title" value="{{ unit.title }}" required aria-label="Section title">
+                <label>Description</label>
+                <textarea name="description" aria-label="Section description">{{ unit.description or '' }}</textarea>
+                <div class="section-menu-actions">
+                  <button class="btn btn-violet" type="submit">Save</button>
+                  <button class="btn btn-danger" type="submit" form="delete-unit-{{ unit.id }}">Delete</button>
+                </div>
+              </form>
+              <form id="delete-unit-{{ unit.id }}" method="POST" action="{{ url_for('admin_unit_delete',unit_id=unit.id) }}" data-confirm-message="Delete this section and all its lessons and quizzes?" data-confirm-title="Delete permanently?" data-confirm-button="Delete"></form>
+            </div>
+          </details>
+        </div>
+
+        <div class="section-contents" id="section-content-{{ unit.id }}">
+          {% for lesson in unit.lessons %}
+          <button class="admin-lesson" type="button" data-kind="lesson" data-section-id="{{ unit.id }}" data-id="lesson-{{ lesson.id }}">
+            <span class="lesson-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span>
+            <span class="lesson-copy"><b>{{ lesson.title }}</b><small>{% if lesson.video_url or (lesson.materials|selectattr('file_type', 'equalto', 'video')|list) %}Video lesson{% else %}Reading lesson{% endif %}</small></span>
+          </button>
+          {% endfor %}
+          {% for quiz in unit.quizzes %}
+          <button class="admin-lesson" type="button" data-kind="quiz" data-section-id="{{ unit.id }}" data-id="quiz-{{ quiz.id }}">
+            <span class="lesson-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5-6"/></svg></span>
+            <span class="lesson-copy"><b>{{ quiz.title }}</b><small>Quiz · {{ quiz.questions|length }} questions</small></span>
+          </button>
+          {% endfor %}
+          {% if not unit.lessons and not unit.quizzes %}
+          <p class="empty-nav">No items yet in this section.</p>
+          {% endif %}
+        </div>
+      </div>
+      {% else %}
+      <p class="empty-nav">No sections yet. Create one below to start.</p>
+      {% endfor %}
+    </nav>
+
+    <button class="add-content admin-only" id="openAddContent" type="button"><span>+</span> Create section or lesson</button>
+    <p class="sidebar-hint admin-only">Create sections, then add lessons, files, or quizzes.</p>
+  </aside>
+
+  <main class="main">
+    <div class="breadcrumb">Courses<i>/</i>{{ course.title }}<i>/</i><b id="crumb">Overview</b></div>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category,message in messages %}<div class="flash {{ 'error' if category == 'error' else '' }}">{{ message }}</div>{% endfor %}
+    {% endwith %}
+
+    <div class="workspace-header">
+      <div class="title-left">
+        <span class="badge">Course content designer</span>
+        <h1 id="pageTitle">{{ course.title }}</h1>
+        <p id="pageSubtitle">Select an item on the left to preview student view and create, edit, or delete content.</p>
+      </div>
+      <div class="header-right admin-only">
+        <span class="count-badge" id="itemCount">{{ units|length }} sections</span>
+        <a class="btn btn-edit-course" href="{{ url_for('admin_course_form',course_id=course.id) }}">Edit course</a>
+      </div>
+    </div>
+
+    <div class="editor-grid">
+      <section class="panel preview-panel">
+        <div class="panel-head"><strong><span class="dot"></span><span id="previewPanelTitle">Editing mode</span></strong><small id="previewPanelHint">Student preview</small></div>
+        <div class="preview-area">
+          <div class="preview-label">Content preview</div>
+          <section class="video-card" id="videoCard" hidden>
+            <div class="video"><iframe id="videoFrame" src="about:blank" title="Course lesson video" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe><video id="videoPlayer" controls playsinline preload="metadata" hidden></video></div>
+            <div class="video-meta"><span>Course video</span><span id="videoMeta">LESSON</span></div>
+          </section>
+          <section class="lesson-content" id="lessonContent">
+            <h2>Start building this course</h2>
+            <p>Select a lesson or quiz from the learning path to preview how students see it and manage its content.</p>
+            <div class="callout"><b>✦ Builder tip</b><p>Keep lessons concise and pair text or video with downloadable files or quizzes.</p></div>
+          </section>
+          <section class="quiz" id="quizPanel" hidden>
+            <small>Assessment preview</small>
+            <h2 id="quizTitle">Quiz</h2>
+            <p id="quizDescription">Students will answer these questions.</p>
+            <div id="quizQuestions"></div>
+          </section>
+          <div class="controls" id="previewControls" hidden>
+            <button id="previousItem" type="button">← Previous</button>
+            <button class="primary" id="nextItem" type="button">Next →</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="inspector">
+        <div class="inspector-head">
+          <div>
+            <small>Content inspector</small>
+            <h3>Manage selected item</h3>
+            <p>Edit details, attach files, or delete content.</p>
+          </div>
+          <span class="admin-tag" id="inspectorKindTag">Idle</span>
+        </div>
+        <div class="admin-editor" id="itemAdminControls">
+          <div class="empty-state"><b>No item selected</b>Choose a lesson or quiz from the learning path to edit or delete it.</div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<!-- Step 1: Create Section -->
+<div class="wizard-backdrop" id="topicModal">
+  <section class="wizard-modal" role="dialog" aria-modal="true">
+    <span class="wizard-step">Create · Section</span>
+    <h2>Create a course section</h2>
+    <p>Group related lessons and quizzes into a structured module.</p>
+    <form method="POST" action="{{ url_for('admin_unit_add',course_id=course.id) }}" id="topicWizardForm">
+      <label class="field-label">Section name</label>
+      <input name="title" id="wizardTopicTitle" required placeholder="Example: Getting started">
+      <label class="field-label">Short description</label>
+      <textarea name="description" placeholder="What will students learn in this section?"></textarea>
+      <input type="hidden" name="sort_order" value="{{ units|length + 1 }}">
+      <div class="wizard-actions">
+        <button type="button" class="btn btn-outline" data-close>Cancel</button>
+        <button class="btn btn-navy" type="submit">Create section</button>
+      </div>
+    </form>
+  </section>
+</div>
+
+<!-- Step 2: Choose Section & Title -->
+<div class="wizard-backdrop" id="subheadingModal">
+  <section class="wizard-modal" role="dialog" aria-modal="true">
+    <span class="wizard-step">Step 1 of 2</span>
+    <h2>Add a lesson or activity</h2>
+    <p>Pick the target section and enter a title.</p>
+    <label class="field-label">Section</label>
+    <select id="wizardTargetUnit">{% for unit in units %}<option value="{{ unit.id }}">{{ unit.title }}</option>{% endfor %}</select>
+    <label class="field-label">Item title</label>
+    <input id="wizardLessonTitle" placeholder="Example: Variables and data types">
+    <div class="wizard-actions">
+      <button type="button" class="btn btn-outline spacer" id="backToTopic">+ New section</button>
+      <button type="button" class="btn btn-outline" data-close>Cancel</button>
+      <button class="btn btn-navy" id="toContentType">Continue</button>
+    </div>
+  </section>
+</div>
+
+<!-- Step 3: Choose Format -->
+<div class="wizard-backdrop" id="typeModal">
+  <section class="wizard-modal" role="dialog" aria-modal="true">
+    <span class="wizard-step">Step 2 of 2</span>
+    <h2>Choose a content format</h2>
+    <p>Select how this item will appear to students.</p>
+    <div class="wizard-types">
+      <label class="wizard-type"><input type="radio" name="wizardType" value="paragraph" checked><span><b>Reading lesson</b><small>Text explanation and study notes.</small></span></label>
+      <label class="wizard-type"><input type="radio" name="wizardType" value="heading"><span><b>Lesson heading</b><small>Create the title now and add content later.</small></span></label>
+      <label class="wizard-type"><input type="radio" name="wizardType" value="video"><span><b>Video + notes</b><small>Embed a video alongside written notes.</small></span></label>
+      <label class="wizard-type"><input type="radio" name="wizardType" value="activity"><span><b>MCQ quiz</b><small>Multiple-choice assessment for students.</small></span></label>
+    </div>
+    <div class="wizard-actions">
+      <button type="button" class="btn btn-outline spacer" id="backToSubheading">← Back</button>
+      <button type="button" class="btn btn-outline" data-close>Cancel</button>
+      <button class="btn btn-navy" id="openSelectedEditor">Open editor</button>
+    </div>
+  </section>
+</div>
+
+<!-- Step 4: Create Form -->
+<div class="wizard-backdrop" id="editorModal">
+  <section class="wizard-modal" role="dialog" aria-modal="true">
+    <span class="wizard-step">New item details</span>
+    <h2 id="editorHeading">Create lesson</h2>
+
+    <form class="editor-form" id="paragraphEditor" method="POST">
+      <label class="field-label">Lesson title</label>
+      <input name="title" required>
+      <label class="field-label">Lesson content</label>
+      <textarea name="content" placeholder="Write the lesson notes..."></textarea>
+      <input type="hidden" name="sort_order" value="0">
+      <div class="wizard-actions">
+        <button type="button" class="btn btn-outline" data-close>Cancel</button>
+        <button class="btn btn-teal" type="submit">Create lesson</button>
+      </div>
+    </form>
+
+    <form class="editor-form" id="videoEditor" method="POST" enctype="multipart/form-data">
+      <label class="field-label">Lesson title</label>
+      <input name="title" required>
+      <label class="field-label">Video source</label>
+      <div class="video-source-choice">
+        <label class="source-option"><input type="radio" name="video_source_choice" value="link" checked><span><b>Paste a video link</b><small>YouTube, Vimeo or direct URL</small></span></label>
+        <label class="source-option"><input type="radio" name="video_source_choice" value="upload"><span><b>Upload an MP4</b><small>Choose a video file to save with this lesson</small></span></label>
+      </div>
+      <div class="video-link-field"><input name="video_url" type="url" placeholder="Paste YouTube / Vimeo / direct video URL"></div>
+      <div class="video-upload-field" hidden>
+        <label class="field-label">Choose MP4 video</label>
+        <input type="file" name="video_file" accept=".mp4,.webm,video/mp4,video/webm">
+        <p class="upload-help">MP4 / WEBM · Maximum 25 MB per request.</p>
+      </div>
+      <label class="field-label">Notes below video</label>
+      <textarea name="content" placeholder="Optional explanation or summary..."></textarea>
+      <input type="hidden" name="sort_order" value="0">
+      <div class="wizard-actions">
+        <button type="button" class="btn btn-outline" data-close>Cancel</button>
+        <button class="btn btn-teal" type="submit">Create video lesson</button>
+      </div>
+    </form>
+
+    <form class="editor-form" id="activityEditor" method="POST">
+      <label class="field-label">Activity type</label>
+      <select id="activityType">
+        <option value="mcq">Multiple choice (MCQ)</option>
+        <option value="match">Matching (not enabled)</option>
+        <option value="other">Other activity (not enabled)</option>
+      </select>
+      <div id="mcqFields">
+        <label class="field-label">Quiz title</label>
+        <input name="title" id="quizTitleInput" required>
+        <label class="field-label">Pass mark (%)</label>
+        <input type="number" name="pass_mark" value="50" min="0" max="100">
+        <p id="activityNote" class="preview-note">MCQ quizzes are saved to the database.</p>
+      </div>
+      <div class="wizard-actions">
+        <button type="button" class="btn btn-outline" data-close>Cancel</button>
+        <button class="btn btn-teal" id="saveActivity" type="submit">Create quiz</button>
+      </div>
+    </form>
+  </section>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script id="admin-course-data" type="application/json">{{ units|tojson }}</script>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id);
+ const units=JSON.parse($('admin-course-data')?.textContent||'[]');
+ const items=[];
+ units.forEach(unit=>{
+   (unit.lessons||[]).forEach(data=>items.push({kind:'lesson',unit,data,id:`lesson-${data.id}`}));
+   (unit.quizzes||[]).forEach(data=>items.push({kind:'quiz',unit,data,id:`quiz-${data.id}`}));
+ });
+ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const embed=(rawUrl)=>{
+   if(!rawUrl)return '';
+   try{
+     const url=new URL(String(rawUrl).trim());
+     const host=url.hostname.toLowerCase().replace(/^www\./,'');
+     let videoId='';
+     if(host==='youtu.be'){videoId=url.pathname.split('/').filter(Boolean)[0]||'';}
+     else if(['youtube.com','m.youtube.com','music.youtube.com','youtube-nocookie.com'].includes(host)){
+       videoId=url.searchParams.get('v')||'';
+       if(!videoId){
+         const parts=url.pathname.split('/').filter(Boolean);
+         const marker=parts.findIndex(p=>['embed','shorts','live','v'].includes(p.toLowerCase()));
+         if(marker>=0)videoId=parts[marker+1]||'';
+       }
+     }
+     if(videoId){
+       videoId=videoId.split(/[?&#/]/)[0];
+       if(!/^[a-zA-Z0-9_-]{6,}$/.test(videoId))return '';
+       return `https://www.youtube.com/embed/${videoId}?rel=0&playsinline=1`;
+     }
+     if(host==='vimeo.com'||host==='player.vimeo.com'){
+       const id=url.pathname.split('/').filter(Boolean).at(-1);
+       return id&&/^\d+$/.test(id)?`https://player.vimeo.com/video/${id}`:'';
+     }
+     if(/\.(mp4|webm|ogg)(\?.*)?$/i.test(url.pathname+url.search))return url.href;
+     return '';
+   }catch(_){return '';}
+ };
+
+ const videoSourceRadios=[...document.querySelectorAll('input[name="video_source_choice"]')];
+ const videoLinkField=document.querySelector('.video-link-field');
+ const videoUploadField=document.querySelector('.video-upload-field');
+ videoSourceRadios.forEach(radio=>radio.addEventListener('change',()=>{
+   const upload=radio.value==='upload'&&radio.checked;
+   if(videoLinkField)videoLinkField.hidden=upload;
+   if(videoUploadField)videoUploadField.hidden=!upload;
+   const urlInput=document.querySelector('#videoEditor input[name="video_url"]');
+   const fileInput=document.querySelector('#videoEditor input[name="video_file"]');
+   if(urlInput){urlInput.required=!upload;}
+   if(fileInput)fileInput.required=upload;
+ }));
+
+ let current=-1;
+ const nav=$('adminCourseNav');
+ const modeSwitch=$('viewModeSwitch');
+ function setStudentMode(enabled){
+   document.body.classList.toggle('student-mode',enabled);
+   modeSwitch.setAttribute('aria-checked',String(enabled));
+   $('topModeLabel').textContent=enabled?'Student course preview':'Admin course studio';
+   $('topModeChip').textContent=enabled?'Student preview':'Admin editor';
+   $('previewPanelTitle').textContent=enabled?'Learner view':'Editing mode';
+   $('previewPanelHint').textContent=enabled?'':'Student preview';
+   $('previewPanelHint').hidden=enabled;
+   $('pageSubtitle').textContent=enabled
+     ? 'Student view · Preview the course layout and learning materials as learners see them.'
+     : 'Select an item on the left to preview student view and create, edit, or delete content.';
+   $('crumb').textContent=enabled?'Student preview':(current>=0?(items[current].data.title||'Content'):'Overview');
+ }
+ modeSwitch.addEventListener('click',()=>{
+   setStudentMode(!document.body.classList.contains('student-mode'));
+ });
+ setStudentMode(document.body.classList.contains('student-mode'));
+
+ function render(index){
+   if(!items.length)return;
+   current=Math.max(0,Math.min(index,items.length-1));
+   const item=items[current];
+   $('pageTitle').textContent=item.data.title||'Course content';
+   $('pageSubtitle').textContent=item.kind==='quiz'?'Preview of the assessment students will take.':(item.unit.description||'Preview of this lesson as students will see it.');
+   $('crumb').textContent=item.data.title||'Content';
+   $('itemCount').textContent=`${current+1} of ${items.length}`;
+   $('videoCard').hidden=true;$('lessonContent').hidden=true;$('quizPanel').hidden=true;$('itemAdminControls').hidden=false;
+
+   if(item.kind==='lesson'){
+     $('inspectorKindTag').textContent='Lesson';
+     const video=embed(item.data.video_url);
+     const materials=item.data.materials||[];
+     const uploadedVideo=materials.find(m=>m.file_type==='video'||/\.(mp4|webm)$/i.test(m.original_name||m.file_path||''));
+     const isVideoLesson=Boolean(video||uploadedVideo);
+     const videoFrame=$('videoFrame'), videoPlayer=$('videoPlayer');
+     $('videoCard').hidden=!isVideoLesson;
+     if(video){videoFrame.hidden=false;videoFrame.src=video;videoPlayer.hidden=true;videoPlayer.pause();videoPlayer.removeAttribute('src');videoPlayer.load();}
+     else if(uploadedVideo){videoFrame.hidden=true;videoFrame.src='about:blank';videoPlayer.hidden=false;videoPlayer.src=`/lesson-material/${Number(uploadedVideo.id)}/file`;videoPlayer.load();}
+     else{videoFrame.src='about:blank';videoFrame.hidden=false;videoPlayer.hidden=true;videoPlayer.pause();videoPlayer.removeAttribute('src');}
+     $('videoMeta').textContent=`LESSON ${current+1}`;
+     $('lessonContent').hidden=false;
+     $('lessonContent').innerHTML=`<h2>${esc(item.data.title)}</h2>${item.data.content?`<div class="preview-content"><p>${esc(item.data.content)}</p></div>`:'<p>No lesson notes added yet.</p>'}`;
+
+     const materialUrl=m=>`/lesson-material/${Number(m.id)}/file`;
+     const materialRows=materials.map(m=>`
+       <div class="material-row">
+         <span class="material-name">${m.file_type==='video'?'▶ Video · ':'📎 '}${esc(m.original_name||m.title)}</span>
+         <div class="material-actions"><a href="${materialUrl(m)}" target="_blank" rel="noopener">Open</a>
+         <form method="POST" action="/admin/materials/${m.id}/delete" data-confirm-message="Delete this ${m.file_type==='video'?'video':'material'}?" data-confirm-title="Delete permanently?" data-confirm-button="Delete">
+           <button class="btn btn-sm btn-danger" type="submit">Delete</button>
+         </form></div>
+       </div>
+     `).join('')||'<p class="preview-note">No files attached yet.</p>';
+     const materialPreviews=materials.map(m=>{
+       const url=materialUrl(m), name=esc(m.original_name||m.title||'Learning material');
+       const ext=(m.original_name||'').split('.').pop().toLowerCase();
+       const type=(m.file_type||'').toLowerCase();
+       if(type==='image'||['png','jpg','jpeg','webp','gif'].includes(ext)) return `<div class="admin-material-preview"><b>${name}</b><img src="${url}" alt="${name}"><a href="${url}" target="_blank" rel="noopener">Open image</a></div>`;
+       if(ext==='pdf'||type==='pdf') return `<div class="admin-material-preview"><b>PDF · ${name}</b><a href="${url}" target="_blank" rel="noopener">Open PDF</a><iframe src="${url}#toolbar=1&navpanes=0" title="${name}"></iframe></div>`;
+       if(type==='video'||['mp4','webm'].includes(ext)) return `<div class="admin-material-preview"><b>Video · ${name}</b><video controls preload="metadata"><source src="${url}"></video></div>`;
+       return `<div class="admin-material-preview"><b>${name}</b><a href="${url}" target="_blank" rel="noopener">Open document</a></div>`;
+     }).join('');
+     $('lessonContent').innerHTML=`<h2>${esc(item.data.title)}</h2>${item.data.content?`<div class="preview-content"><p>${esc(item.data.content)}</p></div>`:'<p>No lesson notes added yet.</p>'}${materialPreviews?`<section class="admin-all-material-previews"><h3>Attached learning materials</h3>${materialPreviews}</section>`:''}`;
+
+     $('itemAdminControls').innerHTML=`
+       <div class="inspector-bar">
+         <span class="admin-tag">${isVideoLesson?'VIDEO + NOTES':'TEXT LESSON'}</span>
+         <form method="POST" action="/admin/lessons/${item.data.id}/delete" data-confirm-message="Delete this lesson?" data-confirm-title="Delete permanently?" data-confirm-button="Delete" style="margin:0">
+           <button class="btn btn-sm btn-danger" type="submit">Delete lesson</button>
+         </form>
+       </div>
+       <details open>
+         <summary>Edit lesson</summary>
+         <form id="editLessonForm${item.data.id}" method="POST" action="/admin/lessons/${item.data.id}/edit">
+           <label class="field-label">Lesson title</label>
+           <input name="title" value="${esc(item.data.title)}" required>
+           ${isVideoLesson ? `
+           <label class="field-label">Video source</label>
+           <div class="video-source-choice edit-video-source" data-video-source-choice>
+             <label class="source-option"><input type="radio" name="video_source_${item.data.id}" value="link" ${item.data.video_url ? 'checked' : ''}><span><b>YouTube / video link</b><small>Paste or update a video URL</small></span></label>
+             <label class="source-option"><input type="radio" name="video_source_${item.data.id}" value="upload" ${!item.data.video_url ? 'checked' : ''}><span><b>Upload MP4</b><small>Replace with a video file</small></span></label>
+           </div>
+           <div class="video-source-panel">
+             <div class="edit-video-link-field" data-video-link-panel ${!item.data.video_url ? 'hidden' : ''}>
+               <label class="field-label">YouTube / video URL</label>
+               <input name="video_url" type="url" value="${esc(item.data.video_url||'')}" placeholder="Paste a YouTube, Vimeo or direct video URL">
+             </div>
+             <div class="edit-video-upload-field" data-video-upload-panel ${item.data.video_url ? 'hidden' : ''}>
+               <label class="field-label">MP4 / WEBM video file</label>
+               <div class="video-upload-row">
+                 <input type="file" name="video_file" form="replaceVideoForm${item.data.id}" accept=".mp4,.webm,video/mp4,video/webm" required>
+                 <button class="btn btn-sm btn-teal" type="submit" form="replaceVideoForm${item.data.id}">Replace video</button>
+               </div>
+               <p class="upload-help">Replacing the video keeps all PDFs, images and documents attached.</p>
+             </div>
+           </div>
+           ` : ''}
+           <label class="field-label">Lesson content</label>
+           <textarea name="content">${esc(item.data.content||'')}</textarea>
+           <div class="form-actions"><button class="btn btn-sm btn-teal" type="submit">Save changes</button></div>
+         </form>
+         ${isVideoLesson ? `<form id="replaceVideoForm${item.data.id}" method="POST" enctype="multipart/form-data" action="/admin/lessons/${item.data.id}/video/replace" style="display:none"></form>` : ''}
+       </details>
+       <details open>
+         <summary>Learning resources</summary>
+         <div class="upload-studio">
+           <div class="upload-studio-head"><span class="upload-studio-icon">＋</span><span><b>PDFs, images & documents</b><small>Attach handouts, diagrams and reference files</small></span></div>
+           <form method="POST" enctype="multipart/form-data" action="/admin/lessons/${item.data.id}/materials/add">
+             <input type="file" name="materials" multiple accept=".pdf,.ppt,.pptx,.doc,.docx,.png,.jpg,.jpeg,.webp" required>
+             <div class="form-actions"><button class="btn btn-sm btn-teal" type="submit">Upload resources</button></div>
+           </form>
+         </div>
+         ${materialRows}
+       </details>
+     `;
+   }else{
+     $('inspectorKindTag').textContent='Quiz';
+     $('quizPanel').hidden=false;
+     $('quizTitle').textContent=item.data.title;
+     $('quizDescription').textContent=`Pass mark: ${item.data.pass_mark}% · ${item.data.questions?.length||0} questions`;
+     $('quizQuestions').innerHTML=(item.data.questions||[]).map((q,i)=>`
+       <div class="quiz-admin-question">
+         <div class="quiz-q-top">
+           <b>${i+1}. ${esc(q.question_text)}</b>
+           <form method="POST" action="/admin/questions/${q.id}/delete" data-confirm-message="Delete this question?" data-confirm-title="Delete permanently?" data-confirm-button="Delete" style="margin:0;flex-shrink:0">
+             <button class="btn btn-sm btn-danger" type="submit">Delete</button>
+           </form>
+         </div>
+         <ul>${(q.options||[]).map(o=>`<li class="${o.is_correct?'correct':''}">${esc(o.option_text)} ${o.is_correct?'✓ Correct':''}</li>`).join('')}</ul>
+       </div>
+     `).join('')||'<p class="preview-note">No questions added yet.</p>';
+
+     $('itemAdminControls').innerHTML=`
+       <div class="inspector-bar">
+         <span class="admin-tag">MCQ ASSESSMENT</span>
+       </div>
+       <details open>
+         <summary>Create question</summary>
+         <form method="POST" action="/admin/quizzes/${item.data.id}/questions/add">
+           <label class="field-label">Question prompt</label>
+           <textarea name="question_text" required placeholder="Enter the question..."></textarea>
+           <div class="row">
+             <input name="option1" required placeholder="Option 1">
+             <input name="option2" required placeholder="Option 2">
+             <input name="option3" required placeholder="Option 3">
+             <input name="option4" required placeholder="Option 4">
+           </div>
+           <div class="row">
+             <div>
+               <label class="field-label">Correct option</label>
+               <select name="correct_option">
+                 <option value="1">Option 1</option>
+                 <option value="2">Option 2</option>
+                 <option value="3">Option 3</option>
+                 <option value="4">Option 4</option>
+               </select>
+             </div>
+             <div>
+               <label class="field-label">Points</label>
+               <input type="number" name="points" value="1" min="1">
+             </div>
+           </div>
+           <div class="form-actions"><button class="btn btn-sm btn-teal" type="submit">Add question</button></div>
+         </form>
+       </details>
+     `;
+   }
+
+   $('previewControls').hidden=false;
+   nav.querySelectorAll('.admin-lesson').forEach(b=>b.classList.toggle('active',b.dataset.id===item.id));
+   const selectedButton=nav.querySelector(`.admin-lesson[data-id="${item.id}"]`);
+   if(selectedButton){
+     const section=selectedButton.closest('.unit-block');
+     const sectionToggle=section?.querySelector('.section-toggle');
+     const sectionPanel=section?.querySelector('.section-contents');
+     if(sectionToggle&&sectionPanel){
+       sectionToggle.classList.add('is-open');
+       sectionToggle.setAttribute('aria-expanded','true');
+       sectionPanel.hidden=false;
+     }
+   }
+ }
+
+ // Position section action popovers cleanly within viewport
+ document.querySelectorAll('.section-menu').forEach(menu=>{
+   menu.addEventListener('toggle',()=>{
+     const pop=menu.querySelector('.section-menu-pop');
+     const sum=menu.querySelector('summary');
+     if(!pop||!sum)return;
+     if(menu.open){
+       const rect=sum.getBoundingClientRect();
+       const left=Math.min(window.innerWidth-252,Math.max(12,rect.right-240));
+       const top=Math.min(window.innerHeight-230,rect.bottom+6);
+       pop.style.left=`${left}px`;
+       pop.style.top=`${top}px`;
+     }
+   });
+ });
+
+ document.addEventListener('click',e=>{
+   document.querySelectorAll('.section-menu[open]').forEach(menu=>{
+     if(!menu.contains(e.target))menu.open=false;
+   });
+ });
+
+ document.addEventListener('change',e=>{
+   const choice=e.target.closest('[data-video-source-choice]');
+   if(!choice || !e.target.matches('input[type="radio"]'))return;
+   const editor=choice.closest('details');
+   if(!editor)return;
+   const linkPanel=editor.querySelector('[data-video-link-panel]');
+   const uploadPanel=editor.querySelector('[data-video-upload-panel]');
+   const useUpload=e.target.value==='upload';
+   if(linkPanel)linkPanel.hidden=useUpload;
+   if(uploadPanel)uploadPanel.hidden=!useUpload;
+ });
+
+ nav?.addEventListener('click',e=>{
+   const toggle=e.target.closest('.section-toggle');
+   if(toggle){
+     const panel=$(toggle.getAttribute('aria-controls'));
+     const willOpen=toggle.getAttribute('aria-expanded')!=='true';
+     toggle.setAttribute('aria-expanded',String(willOpen));
+     toggle.classList.toggle('is-open',willOpen);
+     if(panel)panel.hidden=!willOpen;
+     return;
+   }
+   const b=e.target.closest('.admin-lesson');
+   if(!b)return;
+   const i=items.findIndex(x=>x.id===b.dataset.id);
+   if(i>=0)render(i);
+ });
+
+ $('previousItem').addEventListener('click',()=>render(current-1));
+ $('nextItem').addEventListener('click',()=>render(current+1));
+ if(items.length)render(0);
+
+ // Wizard modal flow
+ const modalIds=['topicModal','subheadingModal','typeModal','editorModal'];
+ function open(id){modalIds.forEach(m=>$(m).classList.toggle('open',m===id));}
+ function close(){modalIds.forEach(m=>$(m).classList.remove('open'));}
+
+ $('openAddContent').addEventListener('click',()=>{if(units.length)open('subheadingModal');else open('topicModal');});
+ document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',close));
+ modalIds.forEach(id=>$(id).addEventListener('click',e=>{if(e.target.id===id)close();}));
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
+
+ $('topicWizardForm').addEventListener('submit',()=>{
+   sessionStorage.setItem('learnova_admin_continue_wizard','1');
+   sessionStorage.setItem('learnova_admin_new_topic',$('wizardTopicTitle').value.trim());
+ });
+ if(sessionStorage.getItem('learnova_admin_continue_wizard')==='1'){
+   const name=sessionStorage.getItem('learnova_admin_new_topic')||'';
+   sessionStorage.removeItem('learnova_admin_continue_wizard');
+   sessionStorage.removeItem('learnova_admin_new_topic');
+   const opt=[...$('wizardTargetUnit').options].find(o=>o.textContent.trim()===name);
+   if(opt)opt.selected=true;
+   open('subheadingModal');
+ }
+
+ $('backToTopic').addEventListener('click',()=>open('topicModal'));
+ $('toContentType').addEventListener('click',()=>{
+   if(!$('wizardLessonTitle').value.trim()){$('wizardLessonTitle').focus();return;}
+   open('typeModal');
+ });
+ $('backToSubheading').addEventListener('click',()=>open('subheadingModal'));
+
+ const formIds={paragraph:'paragraphEditor',heading:'paragraphEditor',video:'videoEditor',activity:'activityEditor'};
+ $('openSelectedEditor').addEventListener('click',()=>{
+   const type=document.querySelector('input[name="wizardType"]:checked')?.value||'paragraph';
+   const unit=$('wizardTargetUnit').value;
+   const title=$('wizardLessonTitle').value.trim();
+   if(!unit){window.Learnova.toast('Create a section first.');return;}
+   Object.values(formIds).forEach(id=>$(id).classList.remove('active'));
+   const form=$(formIds[type]);
+   form.classList.add('active');
+   form.action=type==='activity'?`/admin/units/${unit}/quizzes/add`:`/admin/units/${unit}/lessons/add`;
+   const titleInput=form.querySelector('[name="title"]');
+   if(titleInput)titleInput.value=title;
+   $('editorHeading').textContent=type==='heading'?'Create lesson heading':type==='paragraph'?'Create reading lesson':type==='video'?'Create video lesson':'Create MCQ quiz';
+   open('editorModal');
+ });
+
+ $('activityType').addEventListener('change',()=>{
+   const mcq=$('activityType').value==='mcq';
+   $('mcqFields').hidden=!mcq;
+   $('quizTitleInput').required=mcq;
+   $('activityNote').textContent=mcq?'MCQ quiz will be saved to the database.':'Matching and other activities are visual previews only until backend support is added.';
+ });
+ $('saveActivity').addEventListener('click',e=>{
+   if($('activityType').value!=='mcq'){e.preventDefault();window.Learnova.toast('Matching and other activities are not connected to database storage yet.');}
+ });
+})();
+</script>
+{% endblock %}

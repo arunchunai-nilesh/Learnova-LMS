@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Google sign-in setup | Learnova{% endblock %}
+{% block head_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% block content %}
+<div class="auth-top">
+  <a class="back-home" href="{{ url_for('login') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg><span>Back to sign in</span></a>
+  {% include '_theme_switch.html' %}
+</div>
+<main class="notice-shell">
+  <a class="brand" href="{{ url_for('home') }}"><span class="brand-mark">L</span>learnova</a>
+  <h1>One small setup remaining.</h1>
+  <p>Google sign-in is implemented in the app, but Google OAuth credentials have not been added to your local .env file yet.</p>
+  <div class="flash">Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET from your Google Cloud OAuth client, then restart Flask.</div>
+  <div class="notice-actions"><a class="btn btn-lg" href="{{ url_for('login') }}">Back to sign in</a></div>
+</main>
+{% endblock %}

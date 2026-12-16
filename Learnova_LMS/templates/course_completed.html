@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Course progress | Learnova{% endblock %}
+{% block head_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/course.css') }}">{% endblock %}
+{% block body_class %}completion{% endblock %}
+
+{% block nav %}
+<header class="nav"><div class="nav-inner">
+  <a class="brand" href="{{ url_for('home') }}"><span class="brand-mark">L</span>learnova</a>
+  <div class="nav-end">{% include '_theme_switch.html' %}</div>
+</div></header>
+{% endblock %}
+
+{% block content %}
+{% set pct = progress_percent|default(0) %}
+{% set eligible = certificate_eligible|default(false) %}
+<main class="done-wrap">
+<section class="done-card">
+  <div class="ring {{ 'is-complete' if eligible else '' }}" role="img" aria-label="Course completion {{ pct }} percent">
+    <svg viewBox="0 0 120 120"><circle class="ring-track" cx="60" cy="60" r="52"/><circle class="ring-fill" cx="60" cy="60" r="52" pathLength="100" style="--pct:{{ pct }}"/></svg>
+    <div class="ring-center">{% if eligible %}<svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="m5.5 12.5 4.2 4.2 8.8-9.4"/></svg>{% else %}<strong>{{ pct }}%</strong>{% endif %}</div>
+  </div>
+  <p class="done-sub">Learnova · Learning progress</p>
+  <h1>{% if eligible %}Well done!{% else %}Keep going!{% endif %}</h1>
+  <p class="muted-lead">{% if eligible %}Great work! You have reached the certificate requirement for this course.{% else %}You're making progress. Complete more lessons to unlock your certificate. You need at least 85% course progress.{% endif %}</p>
+  <div class="course-pill">{{ course.title }}</div>
+
+  <div class="meta-row"><span>Course completion</span><strong>{{ pct }}%</strong></div>
+  <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ pct }}"><span style="--value:{{ pct }}%"></span></div>
+
+  <p class="details">{{ completed_lessons|default(0) }} / {{ total_lessons|default(0) }} lessons completed · {{ passed_quizzes|default(0) }} / {{ total_quizzes|default(0) }} quizzes passed<br>{{ completed_items|default(0) }} / {{ total_items|default(0) }} course items completed{% if (remaining_lessons|default(0))|int > 0 %} · {{ remaining_lessons|default(0) }} remaining{% endif %}</p>
+  {% if (quiz_total|default(0))|float > 0 %}<p class="details"><b>Best quiz marks:</b> {{ quiz_score|default(0) }} / {{ quiz_total|default(0) }} ({{ ((quiz_score|default(0)) / (quiz_total|default(1)) * 100)|round(2) }}%)</p>{% endif %}
+
+  {% if eligible %}<div class="status ok">Certificate unlocked! Your certificate will show {{ pct }}% completion.</div>
+  {% else %}<div class="status locked">{% if not all_quizzes_passed|default(false) %}Certificate locked: submit every course quiz and achieve its pass mark. Quiz results count toward course completion.{% else %}Certificate locked: reach at least 85% course completion to qualify.{% endif %}</div>{% endif %}
+
+  <div class="actions">
+    {% if eligible %}<a class="btn btn-lg" href="{{ url_for('download_course_certificate', course_slug=course.slug) }}">Download certificate (PDF)</a>{% endif %}
+    <a class="btn btn-lg btn-secondary" href="{{ course_url }}">Continue course</a>
+    <a class="btn btn-lg btn-secondary" href="{{ dashboard_url }}">My courses</a>
+  </div>
+  <p class="note">Certificate eligibility starts at 85% completion.</p>
+</section>
+</main>
+{% endblock %}

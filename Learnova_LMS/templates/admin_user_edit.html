@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Edit student | Learnova{% endblock %}
+{% block head_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">{% endblock %}
+{% block nav %}{% set nav_variant = 'admin' %}{% set nav_active = 'people' %}{% include '_nav.html' %}{% endblock %}
+
+{% block content %}
+<main class="page-narrow admin-main">
+  <a class="back-link" href="{{ url_for('admin_users') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>Back to users</a>
+  <section class="panel card form-panel reveal">
+    <h1>Edit student</h1>
+    <p class="hint">Update the student's name, optionally set a new password, and choose their course enrollments.</p>
+    {% with messages = get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="flash error">{{ message }}</div>{% endfor %}{% endwith %}
+    <p class="email-line"><span>Email</span><strong>{{ user.email }}</strong></p>
+    <form method="POST">
+      <label class="field"><span>Full name</span><input name="full_name" required value="{{ user.full_name }}"></label>
+      <label class="field"><span>New password (optional)</span><input name="new_password" type="password" minlength="8" placeholder="Leave blank to keep current password"></label>
+      <p class="hint">Existing passwords are never displayed. Leave blank to keep the current password.</p>
+      <div class="field"><span class="field-label">Course enrollments</span></div>
+      <p class="hint" style="margin-top:-4px">Checked courses remain enrolled. Uncheck a course to remove the student's enrollment.</p>
+      <div class="course-checks">
+      {% for course in courses %}<label class="course-check"><input type="checkbox" name="course_ids" value="{{ course.id }}" {% if course.selected %}checked{% endif %}> <span>{{ course.title }}</span></label>{% else %}<p class="hint">No courses exist yet. Create a course first.</p>{% endfor %}
+      </div>
+      <button class="btn btn-lg" type="submit">Save student changes</button>
+    </form>
+  </section>
+</main>
+{% endblock %}

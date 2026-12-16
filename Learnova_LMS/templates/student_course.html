@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}{{ course.title }} | Learnova{% endblock %}
+{% block head_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/course.css') }}">{% endblock %}
+{% block body_class %}learn{% endblock %}
+{% block aura %}{% endblock %}
+
+{% block nav %}
+<header class="nav">
+  <div class="nav-inner learn-nav">
+    <button class="icon-btn" id="sidebarToggle" type="button" aria-label="Toggle course menu" aria-controls="courseSidebar" aria-expanded="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
+    </button>
+    <a class="brand" href="{{ url_for('home') }}"><span class="brand-mark">L</span><span class="brand-text">learnova</span></a>
+    <div class="course-name"><small>My learning</small><strong>{{ course.title }}</strong></div>
+    <div class="nav-end">
+      {% include '_theme_switch.html' %}
+      {% if session.get('role') == 'admin' %}
+        <a class="btn btn-secondary btn-sm admin-panel-link" href="{{ url_for('admin_dashboard') }}">Admin Panel</a>
+      {% else %}
+        <a class="btn btn-secondary btn-sm dash-link" href="{{ url_for('student_dashboard') }}">My Dashboard</a>
+      {% endif %}
+    </div>
+  </div>
+</header>
+{% endblock %}
+
+{% block content %}
+<div class="layout" id="layout">
+  <aside class="sidebar" id="courseSidebar">
+    <a class="back" href="{{ url_for('home') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>Back to courses</a>
+    <div class="course-mini">
+      <div class="course-icon cover cover--{{ course.banner_theme or 'green' }}">{ }</div>
+      <div><small>{{ course.category or 'Learning' }} · {{ course.level or 'All levels' }}</small><b>{{ course.title }}</b></div>
+    </div>
+    <div class="progress-label"><span>Your progress</span><b id="progressText">0%</b></div>
+    <div class="progress bar" role="progressbar" aria-label="Course completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="progressBar"></span></div>
+    <p class="side-heading">Course content</p>
+    <nav id="courseNav" aria-label="Course lessons">
+      {% for unit in units %}
+        <div class="unit-block">
+          <div class="unit"><small>Unit {{ loop.index }}</small>{{ unit.title }}</div>
+          {% for lesson in unit.lessons %}
+            <button class="lesson" type="button" data-kind="lesson" data-id="lesson-{{ lesson.id }}">
+              <span class="lesson-mark" aria-hidden="true"></span><span class="lesson-label"><b>{{ lesson.title }}</b><small>{{ 'Video lesson' if lesson.video_url or (lesson.materials|selectattr('file_type', 'equalto', 'video')|list) else 'Reading lesson' }}</small></span>
+            </button>
+          {% endfor %}
+          {% for quiz in unit.quizzes %}
+            <button class="lesson" type="button" data-kind="quiz" data-id="quiz-{{ quiz.id }}">
+              <span class="lesson-mark" aria-hidden="true"></span><span class="lesson-label"><b>{{ quiz.title }}</b><small>Assessment · {{ quiz.questions|length }} questions</small></span>
+            </button>
+          {% endfor %}
+        </div>
+      {% endfor %}
+      {% if not units %}<p class="empty-nav">No course content has been added yet.</p>{% endif %}
+    </nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <main class="main">
+    <div class="crumb">My learning<i>/</i>{{ course.title }}<i>/</i><b id="crumb">Getting started</b></div>
+    <div class="heading">
+      <div><h1 id="pageTitle">{{ course.title }}</h1><p id="pageSubtitle">Choose a lesson from your course content to begin.</p></div>
+      <span class="badge neutral" id="itemCount"></span>
+    </div>
+
+    <section class="video-card" id="videoCard" hidden>
+      <div class="video"><iframe id="videoFrame" src="about:blank" title="Course lesson video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe><video id="videoPlayer" controls playsinline preload="metadata" hidden></video>
+        <div class="video-empty" id="videoEmpty">No video has been added to this lesson yet.</div>
+      </div>
+      <div class="video-meta"><span>Course video</span><span id="duration">Lesson</span></div>
+    </section>
+
+    <section class="lesson-content" id="lessonContent">
+      <h2>Welcome to {{ course.title }}</h2>
+      <p>Choose a lesson from the course menu on the left. Your lessons, videos and assessments are managed by Learnova administrators.</p>
+      <div class="callout"><b>Your learning space</b><p>Work through each lesson, mark it complete, and take the quizzes when you are ready.</p></div>
+    </section>
+
+    <section class="quiz" id="quizPanel" hidden>
+      <span class="badge" id="quizKicker">Course assessment</span>
+      <h2>Check your understanding</h2>
+      <p>Choose one answer for each question, then submit to see your score.</p>
+      <form id="quizForm"><div id="quizQuestions"></div><button class="btn btn-lg" type="submit">Submit answers</button></form>
+      <div class="result" id="quizResult" hidden></div>
+    </section>
+
+    <div class="controls" id="lessonControls" hidden>
+      <button class="btn btn-secondary" id="previous" type="button" disabled>Previous</button>
+      <button class="btn btn-soft complete" id="complete" type="button">Mark as complete ✓</button>
+      <button class="btn" id="next" type="button">Next lesson</button>
+    </div>
+  </main>
+</div>
+<script id="course-data" type="application/json">{{ units|tojson }}</script>
+<script id="completed-lessons" type="application/json">{{ completed_lesson_ids|tojson }}</script>
+<script id="passed-quizzes" type="application/json">{{ passed_quiz_ids|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const body = document.body, toggle = document.getElementById('sidebarToggle');
+  const mobile = window.matchMedia('(max-width: 900px)');
+  const set = open => {
+    body.classList.toggle('sidebar-open', open && mobile.matches);
+    body.classList.toggle('sidebar-collapsed', !open && !mobile.matches);
+    toggle.setAttribute('aria-expanded', String(open));
+  };
+  set(!mobile.matches);
+  toggle.addEventListener('click', () => set(mobile.matches ? !body.classList.contains('sidebar-open') : body.classList.contains('sidebar-collapsed')));
+  document.getElementById('scrim').addEventListener('click', () => set(false));
+  document.getElementById('courseNav').addEventListener('click', e => { if (mobile.matches && e.target.closest('.lesson')) set(false); });
+  mobile.addEventListener('change', () => set(!mobile.matches));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && body.classList.contains('sidebar-open')) set(false); });
+})();
+</script>
+<script src="{{ url_for('static', filename='js/course_dynamic.js') }}" defer></script>
+{% endblock %}

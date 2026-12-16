@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ dashboard_title }} | Learnova{% endblock %}
+{% block head_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% block content %}
+<div class="auth-top"><a class="brand" href="{{ url_for('home') }}"><span class="brand-mark">L</span>learnova</a>{% include '_theme_switch.html' %}</div>
+<main class="notice-shell">
+  <span class="badge">{{ role_label }}</span>
+  <h1>{{ dashboard_title }}</h1>
+  <p>Welcome, {{ session.get('name') }}. You are signed in as <strong>{{ session.get('email') }}</strong>.</p>
+  <p style="margin-top:12px">This is the authenticated dashboard landing page. Course management, lessons, assessments and progress features will be built into the role-specific dashboard in upcoming stages.</p>
+  <div class="notice-actions"><a class="btn" href="{{ url_for('home') }}">Explore Learnova</a><a class="btn btn-danger" href="{{ url_for('logout') }}">Sign out</a></div>
+</main>
+{% endblock %}

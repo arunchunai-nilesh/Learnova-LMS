@@ -1,0 +1,34 @@
+{# Shared glass navigation.
+   Set before including:  nav_variant = 'public' | 'student' | 'admin'
+                          nav_active  = 'overview' | 'courses' | 'people' | 'home' | 'explore' ... #}
+{% set _variant = nav_variant|default('public') %}
+{% set _active = nav_active|default('') %}
+{% if _variant == 'admin' %}
+  {% set _home = url_for('admin_dashboard') %}
+  {% set _links = [('Overview', url_for('admin_dashboard'), 'overview'), ('Courses', url_for('admin_courses'), 'courses'), ('People', url_for('admin_users'), 'people')] %}
+{% elif _variant == 'student' %}
+  {% set _home = url_for('student_dashboard') %}
+  {% set _links = [('Home', url_for('student_dashboard'), 'home'), ('Explore courses', url_for('student_dashboard') ~ '#explore', 'explore')] %}
+{% else %}
+  {% set _home = url_for('home') %}
+  {% set _links = [('Courses', url_for('home') ~ '#courses', 'courses'), ('About', url_for('home') ~ '#about', 'about')] %}
+{% endif %}
+<header class="nav">
+  <div class="nav-inner">
+    <a class="brand" href="{{ _home }}"><span class="brand-mark">L</span>learnova</a>
+    <nav class="nav-links" aria-label="Primary">
+      {% for label, href, key in _links %}<a href="{{ href }}" {% if key == _active %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+    </nav>
+    <div class="nav-end">
+      {% include '_theme_switch.html' %}
+      {% if session.get('user_id') %}
+        {% set nav_links_in_menu = [] %}
+        {% for label, href, key in _links %}{% set _ = nav_links_in_menu.append((label, href)) %}{% endfor %}
+        {% include '_user_menu.html' %}
+      {% else %}
+        <a class="btn btn-ghost" href="{{ url_for('login') }}">Log in</a>
+        <a class="btn" href="{{ url_for('register') }}">Get started</a>
+      {% endif %}
+    </div>
+  </div>
+</header>

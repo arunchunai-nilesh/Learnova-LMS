@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ course.title }} | Learnova</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/course.css') }}">
+</head><body>
+<header class="topbar"><a class="brand" href="{{ url_for('home') }}"><b>L</b> learnova</a><div class="course-name"><small>MY LEARNING</small><strong>{{ course.title }}</strong></div><a class="dash-link" href="{{ url_for('student_dashboard') }}">Dashboard</a></header>
+<div class="layout">
+<aside class="sidebar">
+<a class="back" href="{{ url_for('home') }}">← Back to courses</a>
+<div class="course-mini"><div class="course-icon">{ }</div><div><small>DEVELOPMENT · BEGINNER</small><b>{{ course.title }}</b></div></div>
+<div class="progress-label"><span>YOUR PROGRESS</span><b id="progressText">0%</b></div><div class="progress"><span id="progressBar"></span></div>
+<p class="side-heading">COURSE CONTENT</p>
+<div class="unit">UNIT 01 · GETTING STARTED</div>
+<button class="lesson active" data-id="welcome">▶ <span><b>Welcome to the course</b><small>Introduction · 3 min</small></span></button>
+<button class="lesson" data-id="setup">○ <span><b>Install Python</b><small>Video lesson · 8 min</small></span></button>
+<div class="unit">UNIT 02 · PYTHON BASICS</div>
+<button class="lesson" data-id="variables">○ <span><b>Variables and data types</b><small>Video lesson · 12 min</small></span></button>
+<button class="lesson" data-id="conditions">○ <span><b>Conditions and loops</b><small>Video lesson · 15 min</small></span></button>
+<div class="unit">UNIT 03 · ASSESSMENT</div>
+<button class="lesson" data-id="quiz">✎ <span><b>Unit 1 quiz</b><small>Assessment · 3 questions</small></span></button>
+<div class="side-tip">✦ <span><b>Keep learning</b><small>Small steps make big progress.</small></span></div>
+</aside>
+<main class="main">
+<div class="crumb">My learning　/　{{ course.title }}　/　<b id="crumb">Welcome</b></div>
+<div class="heading"><div><small>YOUR LEARNING SPACE</small><h1 id="title">Welcome to the course</h1><p id="subtitle">Let's get you started with Python.</p></div><span id="count">Lesson 1 of 4</span></div>
+<section class="video-card" id="videoCard"><div class="video"><iframe id="videoFrame" src="https://www.youtube-nocookie.com/embed/kqtD5dpn9C8?rel=0" title="Python beginner lesson" allowfullscreen></iframe></div><div class="video-meta">● COURSE VIDEO <span id="duration">3 min</span></div></section>
+<section class="lesson-content" id="lessonContent"><h2>Welcome to Python for Everybody</h2><p>In this demo course, you'll learn the foundations of Python programming. Use the course menu on the left to move between units and lessons.</p><div class="callout"><b>✦ What you'll learn</b><p>Set up Python, understand variables and data types, and write simple conditional statements.</p></div><h3>Before you begin</h3><p>No previous programming experience is required. Keep a code editor ready and try the examples as you move through each lesson.</p></section>
+<section class="quiz" id="quizPanel" hidden><small>UNIT 1 ASSESSMENT</small><h2>Check your understanding</h2><p>Choose one answer for each question, then submit to see your score.</p>
+<form id="quizForm">
+<fieldset><legend>1. What is Python?</legend><label><input type="radio" name="q1" value="a"> A programming language</label><label><input type="radio" name="q1" value="b"> A web browser</label><label><input type="radio" name="q1" value="c"> A database</label></fieldset>
+<fieldset><legend>2. Which symbol starts a single-line Python comment?</legend><label><input type="radio" name="q2" value="a"> //</label><label><input type="radio" name="q2" value="b"> #</label><label><input type="radio" name="q2" value="c"> &lt;!-- --&gt;</label></fieldset>
+<fieldset><legend>3. Which function displays output in Python?</legend><label><input type="radio" name="q3" value="a"> show()</label><label><input type="radio" name="q3" value="b"> echo()</label><label><input type="radio" name="q3" value="c"> print()</label></fieldset>
+<button class="primary" type="submit">Submit answers →</button></form><div class="result" id="result" hidden></div></section>
+<div class="controls"><button id="previous" disabled>← Previous lesson</button><button class="complete" id="complete">Mark as complete ✓</button><button class="primary" id="next">Next lesson →</button></div>
+<p class="demo-note">DEMO COURSE · Progress is temporary and is not yet saved to MySQL.</p>
+</main></div>
+<script src="{{ url_for('static', filename='js/course.js') }}" defer></script></body></html>

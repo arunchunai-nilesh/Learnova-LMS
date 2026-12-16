@@ -1,0 +1,363 @@
+{% extends "base.html" %}
+{% block title %}Courses | Learnova Admin{% endblock %}
+{% block head_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">{% endblock %}
+{% block nav %}{% set nav_variant = 'admin' %}{% set nav_active = 'courses' %}{% include '_nav.html' %}{% endblock %}
+
+{% block content %}
+<main class="page admin-main">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category,message in messages %}
+      <div class="flash {{ 'error' if category == 'error' else '' }}" {% if category == 'success' %}data-auto-dismiss="true"{% endif %}>{{ message }}</div>
+    {% endfor %}
+  {% endwith %}
+  <header class="admin-heading reveal">
+    <h1>Explore and manage courses</h1>
+    <p>Preview the course catalogue and manage each course below.</p>
+  </header>
+  {% set category_names = courses | map(attribute='category') | select | unique | list %}
+  <div class="category-filter" role="group" aria-label="Filter courses by category">
+    <button type="button" class="chip category-chip active" data-category-filter="all" aria-pressed="true">All</button>
+    {% for category_name in category_names | sort %}
+      <button type="button" class="chip category-chip" data-category-filter="{{ category_name|lower|e }}" aria-pressed="false">{{ category_name }}</button>
+    {% endfor %}
+  </div>
+  <div class="course-tools">
+    <label class="course-search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="adminCourseSearch" type="search" placeholder="Search courses by name, category or level" aria-label="Search admin courses">
+    </label>
+    <div class="round-select" data-custom-select>
+      <select id="courseStatusFilter" aria-label="Filter by course status" class="native-select">
+        <option value="all">All statuses</option><option value="published">Published</option>
+        <option value="draft">Draft / Hold</option><option value="coming_soon">Coming soon</option>
+      </select>
+      <button class="round-select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false">All statuses <span class="select-chevron" aria-hidden="true"></span></button>
+      <div class="round-select-menu" role="listbox" hidden></div>
+    </div>
+    <div class="round-select sort-select" data-custom-select>
+      <select id="courseSort" aria-label="Sort courses" class="native-select">
+        <option value="az">Name: A–Z</option><option value="za">Name: Z–A</option>
+        <option value="category">Category: A–Z</option><option value="category-desc">Category: Z–A</option>
+        <option value="difficulty">Difficulty: Beginner first</option><option value="difficulty-desc">Difficulty: Advanced first</option>
+        <option value="status">Status: Published first</option>
+      </select>
+      <button class="round-select-trigger" type="button" aria-haspopup="listbox" aria-expanded="false">Name: A–Z <span class="select-chevron" aria-hidden="true"></span></button>
+      <div class="round-select-menu" role="listbox" hidden></div>
+    </div>
+    <span class="search-count" id="courseSearchCount" aria-live="polite"></span>
+  </div>
+  <section class="grid" id="adminCourseGrid">
+<a class="add-card" href="{{ url_for('admin_course_form') }}" aria-label="Create a new course"><span class="add-card-inner"><span class="plus">+</span><strong>Create new course</strong><small>Add a course to your Learnova catalogue</small></span></a>
+  {% if courses %}
+      {% for c in courses %}
+      <article class="card lift" data-course-card
+        data-title="{{ c.title|lower|e }}"
+        data-category="{{ (c.category or 'General')|lower|e }}"
+        data-level="{{ (c.level or 'Beginner')|lower|e }}"
+        data-status="{{ c.status or 'draft' }}"
+        data-search="{{ (c.title ~ ' ' ~ (c.description or '') ~ ' ' ~ (c.category or '') ~ ' ' ~ (c.level or '') ~ ' ' ~ (c.status or ''))|lower|e }}">
+        <div class="cover-art cover cover--{{ c.banner_theme if c.banner_theme in ['green','blue','orange','purple','rose','teal'] else 'green' }}">LEARNOVA</div>
+        <div class="body">
+          <div class="meta">{{ c.category or 'General' }} · {{ c.level }}</div>
+          <h3>{{ c.title }}</h3>
+          <p class="desc">{{ (c.description or 'No course description yet.')[:105] }}</p>
+          <div class="pills">
+            <span class="pill {{ 'draft' if c.status == 'draft' else ('coming' if c.status == 'coming_soon' else '') }}">{{ 'Coming Soon' if c.status == 'coming_soon' else c.status|title }}</span>
+            <span class="pill neutral">{{ c.unit_count }} topics</span>
+            <span class="pill neutral">{{ c.lesson_count }} lessons</span>
+          </div>
+          <div class="buttons">
+            <a class="btn btn-soft btn-sm" href="{{ url_for('admin_course_content',course_id=c.id) }}">Manage content</a>
+            <a class="btn btn-soft btn-sm" href="{{ url_for('admin_course_form',course_id=c.id) }}">Edit</a>
+            <form method="POST" action="{{ url_for('admin_course_delete',course_id=c.id) }}" class="delete-form" data-course-title="{{ c.title|e }}">
+              <button class="btn btn-danger btn-sm delete" type="button" data-delete-trigger>Delete</button>
+            </form>
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+  {% endif %}
+    <div class="no-course-results" id="noCourseResults">
+      <strong>No matching courses found.</strong>
+      Try another course title, category or level.
+    </div>
+  </section>
+</main>
+
+<div class="delete-modal" id="deleteModal" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle" aria-describedby="deleteModalText">
+  <div class="delete-dialog">
+    <div class="delete-icon">!</div>
+    <h2 id="deleteModalTitle">Delete this course?</h2>
+    <p id="deleteModalText">This will permanently delete the course and all its topics, lessons and quizzes. This action cannot be undone.</p>
+    <div class="delete-dialog-actions">
+      <button type="button" class="modal-cancel" id="cancelDelete">Cancel</button>
+      <button type="button" class="modal-confirm" id="confirmDelete">Yes, delete course</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const modal = document.getElementById('deleteModal');
+  const cancel = document.getElementById('cancelDelete');
+  const confirm = document.getElementById('confirmDelete');
+  const message = document.getElementById('deleteModalText');
+  let pendingForm = null;
+
+  document.querySelectorAll('[data-delete-trigger]').forEach(button => {
+    button.addEventListener('click', () => {
+      pendingForm = button.closest('form');
+      const title = pendingForm?.dataset.courseTitle || 'this course';
+      message.textContent = `Are you sure you want to delete “${title}” and all its topics, lessons and quizzes? This action cannot be undone.`;
+      modal.classList.add('show');
+      cancel.focus();
+    });
+  });
+
+  function closeModal() {
+    modal.classList.remove('show');
+    pendingForm = null;
+  }
+
+  cancel.addEventListener('click', closeModal);
+  modal.addEventListener('click', event => {
+    if (event.target === modal) closeModal();
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && modal.classList.contains('show')) closeModal();
+  });
+  confirm.addEventListener('click', () => {
+    if (pendingForm) pendingForm.submit();
+  });
+})();
+</script>
+<script>
+(() => {
+  // Rounded, fully custom dropdown menus; hidden native selects remain the filter state source.
+  document.querySelectorAll('[data-custom-select]').forEach(wrapper => {
+    const select = wrapper.querySelector('select');
+    const trigger = wrapper.querySelector('.round-select-trigger');
+    const menu = wrapper.querySelector('.round-select-menu');
+    const paint = () => {
+      const selected = select.options[select.selectedIndex];
+      trigger.innerHTML = `${selected.textContent} <span class="select-chevron" aria-hidden="true"></span>`;
+      menu.innerHTML = [...select.options].map(option =>
+        `<button type="button" class="round-select-option" role="option" data-value="${option.value}" aria-selected="${option.value===select.value?'true':'false'}">${option.textContent}</button>`
+      ).join('');
+    };
+    const close = () => { wrapper.classList.remove('open'); trigger.setAttribute('aria-expanded','false'); menu.hidden=true; };
+    const open = () => { document.querySelectorAll('[data-custom-select].open').forEach(other=>{other.classList.remove('open');other.querySelector('.round-select-menu').hidden=true;other.querySelector('.round-select-trigger').setAttribute('aria-expanded','false');}); wrapper.classList.add('open');trigger.setAttribute('aria-expanded','true');menu.hidden=false; };
+    paint();
+    trigger.addEventListener('click',()=>menu.hidden?open():close());
+    menu.addEventListener('click',event=>{const option=event.target.closest('[data-value]');if(!option)return;select.value=option.dataset.value;select.dispatchEvent(new Event('change',{bubbles:true}));paint();close();trigger.focus();});
+    select.addEventListener('change',paint);
+    wrapper.addEventListener('keydown',event=>{if(event.key==='Escape')close();});
+    document.addEventListener('click',event=>{if(!wrapper.contains(event.target))close();});
+  });
+
+  const filterButtons = [...document.querySelectorAll('[data-category-filter]')];
+  const grid = document.getElementById('adminCourseGrid');
+  const courseCards = [...document.querySelectorAll('[data-course-card]')];
+  const searchInput = document.getElementById('adminCourseSearch');
+  const statusFilter = document.getElementById('courseStatusFilter');
+  const sortSelect = document.getElementById('courseSort');
+  const noResults = document.getElementById('noCourseResults');
+  const countLabel = document.getElementById('courseSearchCount');
+
+  // Filters are remembered only while this Manage Courses page is being
+  // refreshed. Leaving this page clears them so a later visit starts clean.
+  const STORAGE_KEY = 'learnova.adminCourses.filters.page.v3';
+  const difficultyOrder = { beginner: 1, intermediate: 2, advanced: 3 };
+  const statusOrder = { published: 1, coming_soon: 2, draft: 3 };
+  let selectedCategory = 'all';
+
+  function readSavedFilters() {
+    try {
+      const raw = sessionStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (error) {
+      return {};
+    }
+  }
+
+  function saveFilters() {
+    const state = {
+      category: selectedCategory,
+      search: searchInput?.value || '',
+      status: statusFilter?.value || 'all',
+      sort: sortSelect?.value || 'az'
+    };
+    try {
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (error) {
+      // Filtering still works if browser storage is unavailable.
+    }
+  }
+
+  function clearSavedFilters() {
+    try {
+      sessionStorage.removeItem(STORAGE_KEY);
+    } catch (error) {
+      // The page can still reset its visible controls.
+    }
+  }
+
+  function resetFilters() {
+    selectedCategory = 'all';
+    if (searchInput) searchInput.value = '';
+    if (statusFilter) statusFilter.value = 'all';
+    if (sortSelect) sortSelect.value = 'az';
+
+    filterButtons.forEach(button => {
+      const active = button.dataset.categoryFilter === 'all';
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+
+    refreshCustomSelectLabels();
+    sortCards();
+    applyCourseFilters(false);
+  }
+
+  function restoreFilters() {
+    const saved = readSavedFilters();
+    const categoryExists = filterButtons.some(button => button.dataset.categoryFilter === saved.category);
+    selectedCategory = categoryExists ? saved.category : 'all';
+
+    if (searchInput && typeof saved.search === 'string') searchInput.value = saved.search;
+    if (statusFilter && [...statusFilter.options].some(option => option.value === saved.status)) {
+      statusFilter.value = saved.status;
+    }
+    if (sortSelect && [...sortSelect.options].some(option => option.value === saved.sort)) {
+      sortSelect.value = saved.sort;
+    }
+
+    filterButtons.forEach(button => {
+      const active = button.dataset.categoryFilter === selectedCategory;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+
+  function refreshCustomSelectLabels() {
+    document.querySelectorAll('[data-custom-select]').forEach(wrapper => {
+      const select = wrapper.querySelector('select');
+      const trigger = wrapper.querySelector('.round-select-trigger');
+      const menu = wrapper.querySelector('.round-select-menu');
+      if (!select || !trigger || !menu) return;
+      const selected = select.options[select.selectedIndex];
+      trigger.innerHTML = `${selected.textContent} <span class="select-chevron" aria-hidden="true"></span>`;
+      menu.querySelectorAll('[data-value]').forEach(option => {
+        option.setAttribute('aria-selected', option.dataset.value === select.value ? 'true' : 'false');
+      });
+    });
+  }
+
+  function sortCards() {
+    const mode = sortSelect?.value || 'az';
+    const sorted = [...courseCards].sort((a, b) => {
+      const titleA = a.dataset.title || '';
+      const titleB = b.dataset.title || '';
+      const categoryA = a.dataset.category || '';
+      const categoryB = b.dataset.category || '';
+      const levelA = difficultyOrder[a.dataset.level] || 99;
+      const levelB = difficultyOrder[b.dataset.level] || 99;
+      const statusA = statusOrder[a.dataset.status] || 99;
+      const statusB = statusOrder[b.dataset.status] || 99;
+
+      switch (mode) {
+        case 'za': return titleB.localeCompare(titleA);
+        case 'category': return categoryA.localeCompare(categoryB) || titleA.localeCompare(titleB);
+        case 'category-desc': return categoryB.localeCompare(categoryA) || titleA.localeCompare(titleB);
+        case 'difficulty': return levelA - levelB || titleA.localeCompare(titleB);
+        case 'difficulty-desc': return levelB - levelA || titleA.localeCompare(titleB);
+        case 'status': return statusA - statusB || titleA.localeCompare(titleB);
+        default: return titleA.localeCompare(titleB);
+      }
+    });
+
+    const addCard = grid?.querySelector('.add-card');
+    sorted.forEach(card => grid?.insertBefore(card, noResults));
+    if (addCard && grid.firstElementChild !== addCard) grid.insertBefore(addCard, grid.firstElementChild);
+  }
+
+  function applyCourseFilters(shouldSave = true) {
+    const query = (searchInput?.value || '').trim().toLowerCase();
+    const selectedStatus = statusFilter?.value || 'all';
+    let visibleCount = 0;
+
+    courseCards.forEach(card => {
+      const categoryMatches = selectedCategory === 'all' || card.dataset.category === selectedCategory;
+      const statusMatches = selectedStatus === 'all' || card.dataset.status === selectedStatus;
+      const searchMatches = (card.dataset.search || '').includes(query);
+      const visible = categoryMatches && statusMatches && searchMatches;
+      card.hidden = !visible;
+      if (visible) visibleCount++;
+    });
+
+    if (noResults) noResults.style.display = visibleCount ? 'none' : 'block';
+    if (countLabel) countLabel.textContent = `${visibleCount} course${visibleCount === 1 ? '' : 's'} found`;
+    if (shouldSave) saveFilters();
+  }
+
+  filterButtons.forEach(button => {
+    button.addEventListener('click', () => {
+      selectedCategory = button.dataset.categoryFilter;
+      filterButtons.forEach(item => {
+        const active = item === button;
+        item.classList.toggle('active', active);
+        item.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+      applyCourseFilters();
+    });
+  });
+
+  searchInput?.addEventListener('input', () => applyCourseFilters());
+  statusFilter?.addEventListener('change', () => {
+    refreshCustomSelectLabels();
+    applyCourseFilters();
+  });
+  sortSelect?.addEventListener('change', () => {
+    refreshCustomSelectLabels();
+    sortCards();
+    applyCourseFilters();
+  });
+
+  // Reloading this same page keeps filters (sessionStorage survives reload).
+  // Any navigation away from Manage Courses clears them first.
+  document.addEventListener('click', event => {
+    const link = event.target.closest('a[href]');
+    if (!link) return;
+
+    const href = link.getAttribute('href') || '';
+    if (!href || href.startsWith('#') || link.target === '_blank') return;
+
+    // All real links on this page leave Manage Courses: course edit,
+    // Manage Content, Create Course, and Back to Admin Portal.
+    clearSavedFilters();
+  }, true);
+
+  // Deleting a course submits a form rather than following an anchor.
+  document.addEventListener('submit', event => {
+    if (event.target.matches('.delete-form')) clearSavedFilters();
+  }, true);
+
+  // A browser Back action may restore this document from its back/forward
+  // cache. Reset its in-memory controls too, because the user left this page.
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) {
+      clearSavedFilters();
+      resetFilters();
+    }
+  });
+
+  restoreFilters();
+  refreshCustomSelectLabels();
+  sortCards();
+  applyCourseFilters(false);
+})();
+
+</script>
+{% endblock %}

@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}Learnova — Learn without limits{% endblock %}
+{% block head_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">{% endblock %}
+
+{% block nav %}
+  {% set nav_variant = 'public' %}
+  {% include '_nav.html' %}
+{% endblock %}
+
+{% block content %}
+<main>
+{% if not session.get('user_id') %}
+<section class="hero" id="home">
+  <div class="page hero-inner">
+    <p class="hero-kicker reveal"><span class="dot"></span>Your learning journey starts here</p>
+    <h1 class="hero-title reveal" style="animation-delay:.06s">Learn new skills.<br>Build your future.</h1>
+    <p class="hero-sub reveal" style="animation-delay:.12s">Discover practical courses, learn from industry experts, and turn your curiosity into skills that move you forward.</p>
+    <div class="hero-actions reveal" style="animation-delay:.18s">
+      <a class="btn btn-lg" href="#courses">Explore courses</a>
+      <a class="btn btn-lg btn-ghost" href="#about">How it works</a>
+    </div>
+
+    <div class="stage reveal" style="animation-delay:.3s" aria-hidden="true">
+      <div class="window glass">
+        <div class="window-bar"><i></i><i></i><i></i><span>UI/UX Design Fundamentals</span></div>
+        <div class="window-body">
+          <div class="player cover cover--green">
+            <span class="play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10.5-6.5a1 1 0 0 0 0-1.8L9.5 4.6A1 1 0 0 0 8 5.5Z"/></svg></span>
+            <div class="player-bar bar"><span style="--value:68%"></span></div>
+          </div>
+          <ul class="lesson-list">
+            <li class="done"><span class="tick"></span>Welcome to the course</li>
+            <li class="done"><span class="tick"></span>Design principles</li>
+            <li class="now"><span class="tick"></span>Layout and spacing</li>
+            <li><span class="tick"></span>Unit quiz</li>
+          </ul>
+        </div>
+      </div>
+      <div class="chip-float one glass">Courses completed <b>+24%</b></div>
+      <div class="chip-float two glass">Learning streak <b>7 days</b></div>
+    </div>
+
+    <div class="trust reveal" style="animation-delay:.4s"><div class="faces"><i>A</i><i>M</i><i>J</i><i>R</i></div><span><b>10,000+</b> learners growing with us</span></div>
+  </div>
+</section>
+{% endif %}
+
+<section class="page courses-section" id="courses">
+  <div class="section-head">
+    <div><h2>Explore popular courses</h2><p>Handpicked learning paths to help you level up.</p></div>
+    {% if session.get('role') == 'admin' %}<a class="btn btn-secondary" href="{{ url_for('admin_courses') }}">Manage courses</a>{% endif %}
+  </div>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}<div class="flash {{ 'error' if category == 'error' else '' }}">{{ message }}</div>{% endfor %}
+  {% endwith %}
+
+  {% if courses %}
+  {# Public visitors see a five-course preview; signed-in users see the full catalogue. #}
+  {% set visible_courses = courses[:5] if not session.get('user_id') else courses %}
+  <div class="filters">
+    <button class="chip filter active" data-filter="all">All courses</button>
+    {% for category in visible_courses|map(attribute='category')|select|unique|list %}
+      <button class="chip filter" data-filter="{{ category }}">{{ category }}</button>
+    {% endfor %}
+  </div>
+
+  <div class="courses" data-stagger>
+    {% for course in visible_courses %}
+    <article class="course card lift" data-category="{{ course.category or 'General' }}">
+      <div class="course-image cover cover--{{ course.banner_theme or 'green' }}">
+        {% if course.thumbnail_url %}<img src="{{ course.thumbnail_url }}" alt="{{ course.title }} course thumbnail" loading="lazy">{% endif %}
+        <span class="course-image-label">{{ course.category or 'Learnova' }}</span>
+      </div>
+      <div class="course-info">
+        <div class="meta"><span>{{ course.category or 'General' }}</span><span class="badge violet">{{ course.level or 'Beginner' }}</span></div>
+        <h3>{{ course.title }}</h3>
+        <p class="course-description">{{ course.description or 'Explore this course and start learning.' }}</p>
+        <div class="course-bottom">
+          {% if session.get('role') in ['student', 'admin'] %}
+            <a class="btn btn-secondary btn-sm" href="{{ url_for('course_detail', course_slug=course.slug) }}">View course</a>
+          {% elif session.get('user_id') %}
+            <a class="btn btn-secondary btn-sm" href="{{ url_for('login', next=url_for('course_detail', course_slug=course.slug)) }}">Log in as a student</a>
+          {% else %}
+            <a class="btn btn-secondary btn-sm" href="{{ url_for('login', next=url_for('course_detail', course_slug=course.slug)) }}">Log in to enroll</a>
+          {% endif %}
+        </div>
+      </div>
+    </article>
+    {% endfor %}
+
+    {% if not session.get('user_id') %}
+    <article class="course card lift course-teaser" data-category="__learnova_teaser" aria-label="More courses available after joining Learnova">
+      <div class="course-image teaser-image"><span>And many<br>more</span></div>
+      <div class="course-info">
+        <div class="meta"><span>Learnova library</span><span class="badge neutral">Discover more</span></div>
+        <h3>Your next skill is waiting.</h3>
+        <p class="course-description">Create a free account to explore more courses and learning paths.</p>
+        <div class="course-bottom"><a class="btn btn-sm" href="{{ url_for('register') }}">Get started</a></div>
+      </div>
+    </article>
+    {% endif %}
+  </div>
+  {% else %}
+  <div class="empty"><h3>No published courses yet</h3>New courses published by Learnova administrators will appear here.</div>
+  {% endif %}
+</section>
+
+<section class="page" id="about">
+  <div class="banner">
+    <div><h2>Small steps. Big possibilities.</h2><p>Create your free account and start learning at your own pace.</p></div>
+    {% if session.get('user_id') %}
+      <a class="btn btn-lg banner-btn" href="{{ url_for('dashboard') }}">Continue learning</a>
+    {% else %}
+      <a class="btn btn-lg banner-btn" href="{{ url_for('register') }}">Join the community</a>
+    {% endif %}
+  </div>
+</section>
+</main>
+
+<footer class="site-footer">
+  <div class="page footer-inner">
+    <b class="brand">learnova.</b>
+    <span>Learn something meaningful, every day.</span>
+    <span>© 2026 Learnova · LMS</span>
+  </div>
+</footer>
+{% endblock %}
+
+{% block scripts %}<script src="{{ url_for('static', filename='js/main.js') }}" defer></script>{% endblock %}

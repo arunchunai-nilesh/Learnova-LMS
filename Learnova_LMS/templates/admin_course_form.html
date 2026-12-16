@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if course else 'Create' }} Course | Learnova{% endblock %}
+{% block head_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">{% endblock %}
+{% block nav %}{% set nav_variant = 'admin' %}{% set nav_active = 'courses' %}{% include '_nav.html' %}{% endblock %}
+
+{% block content %}
+<main class="page admin-main">
+<a class="back-link" href="{{ url_for('admin_courses') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>Back to courses</a>
+<header class="admin-heading reveal"><h1>{{ 'Edit course' if course else 'Create a new course' }}</h1><p>Add the course details and see how the card will look before saving.</p></header>
+<div class="workspace">
+<section class="panel card form-panel reveal" style="animation-delay:.08s">
+<h2>Course details</h2><p class="hint">The preview on the right changes as you type.</p>
+{% with messages = get_flashed_messages(with_categories=true) %}{% for category,message in messages %}<div class="flash {{ category }}" {% if category == 'success' %}data-auto-dismiss="true"{% endif %}>{{ message }}</div>{% endfor %}{% endwith %}
+<form method="POST"><label class="field"><span>Course title *</span><input name="title" required value="{{ course.title if course else '' }}" placeholder="e.g. Python for Everybody"></label>
+<label class="field"><span>Course URL slug *</span><input name="slug" required value="{{ course.slug if course else '' }}" placeholder="python-for-everybody"></label>
+<p class="field-help">This becomes the short ending of the course link. It is generated from the title, and you can still edit it.</p>
+<p class="slug-preview">URL ending: <strong id="slugPreview">your-course-name</strong></p>
+<label class="field"><span>Description</span><textarea name="description" placeholder="What will students learn?">{{ course.description if course else '' }}</textarea></label>
+<div class="row"><div><label class="field"><span>Category</span>
+<input name="category" list="courseCategories" value="{{ course.category if course else '' }}" placeholder="e.g. Development or Biology"></label>
+<datalist id="courseCategories">
+<option value="Development"><option value="Programming"><option value="Biology"><option value="Science"><option value="Design"><option value="Business"><option value="Mathematics"><option value="IT & Software"><option value="Personal Development"><option value="Other">
+</datalist>
+<p class="field-help">Choose a suggestion or type your own category. It appears on the preview.</p>
+</div><div><label class="field"><span>Level</span><select name="level">{% for level in ['Beginner','Intermediate','Advanced'] %}<option value="{{ level }}" {% if course and course.level == level %}selected{% endif %}>{{ level }}</option>{% endfor %}</select></label></div></div>
+<div class="field"><span class="field-label">Banner colour</span>
+<input type="hidden" name="banner_theme" id="bannerTheme" value="{{ course.banner_theme if course and course.banner_theme else 'green' }}">
+<div class="colour-options" role="group" aria-label="Choose course banner colour">
+<button class="colour-choice cover cover--green" type="button" data-theme="green" aria-label="Green banner" aria-pressed="{{ 'true' if not course or not course.banner_theme or course.banner_theme == 'green' else 'false' }}"></button>
+<button class="colour-choice cover cover--blue" type="button" data-theme="blue" aria-label="Blue banner" aria-pressed="{{ 'true' if course and course.banner_theme == 'blue' else 'false' }}"></button>
+<button class="colour-choice cover cover--orange" type="button" data-theme="orange" aria-label="Orange banner" aria-pressed="{{ 'true' if course and course.banner_theme == 'orange' else 'false' }}"></button>
+<button class="colour-choice cover cover--purple" type="button" data-theme="purple" aria-label="Purple banner" aria-pressed="{{ 'true' if course and course.banner_theme == 'purple' else 'false' }}"></button>
+<button class="colour-choice cover cover--rose" type="button" data-theme="rose" aria-label="Rose banner" aria-pressed="{{ 'true' if course and course.banner_theme == 'rose' else 'false' }}"></button>
+<button class="colour-choice cover cover--teal" type="button" data-theme="teal" aria-label="Teal banner" aria-pressed="{{ 'true' if course and course.banner_theme == 'teal' else 'false' }}"></button>
+</div></div>
+<label class="field"><span>Publishing status</span><select name="status"><option value="draft" {% if not course or course.status=='draft' %}selected{% endif %}>Draft (admin only)</option><option value="coming_soon" {% if course and course.status=='coming_soon' %}selected{% endif %}>Coming Soon (visible to students)</option><option value="published" {% if course and course.status=='published' %}selected{% endif %}>Published (open for enrollment)</option></select></label>
+<p class="field-help">Draft stays private to admins. Coming Soon appears in the student Explore page with a special animated highlight, but cannot be enrolled in.</p>
+<button class="btn btn-lg" type="submit" style="margin-top:22px">Save course</button></form></section>
+<aside class="preview-sticky reveal" style="animation-delay:.16s">
+<p class="preview-label">Live course preview</p>
+<section class="course-card card">
+<div class="course-cover cover cover--green" id="previewCover">LEARNOVA</div>
+<div class="course-body">
+<div class="course-meta"><span id="previewCategory">GENERAL</span> · <span id="previewLevel">BEGINNER</span></div>
+<h3 class="course-title" id="previewTitle">Your course name</h3>
+<p class="course-description" id="previewDescription">Your course description will appear here. Tell students what they will learn.</p>
+<div class="pills">
+<span class="pill draft" id="previewStatus">Draft</span>
+<span class="pill">0 topics</span><span class="pill">0 lessons</span>
+</div></div></section>
+<p class="preview-note">Topic and lesson counts are automatic. They update after you add course content.</p>
+</aside></div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+ const field = name => document.querySelector('[name="' + name + '"]');
+ const title=field('title'), slug=field('slug'), description=field('description'), category=field('category');
+ const level=field('level'), status=field('status');
+ const put=(id,value)=>document.getElementById(id).textContent=value;
+ let slugWasEdited = Boolean(slug.value.trim());
+ function makeSlug(value){
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+   .toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+ }
+ function update(){
+  put('previewTitle',title.value.trim()||'Your course name');
+  put('previewDescription',description.value.trim()||'Your course description will appear here. Tell students what they will learn.');
+  put('previewCategory',(category.value.trim()||'GENERAL').toUpperCase());
+  put('previewLevel',(level.value||'Beginner').toUpperCase());
+  put('previewStatus',status.value==='published'?'Published':(status.value==='coming_soon'?'Coming Soon':'Draft'));
+  document.getElementById('previewStatus').classList.toggle('draft',status.value==='draft');
+  document.getElementById('previewStatus').classList.toggle('coming',status.value==='coming_soon');
+  put('slugPreview',slug.value.trim()||'your-course-name');
+ }
+ title.addEventListener('input',()=>{
+  if(!slugWasEdited){slug.value=makeSlug(title.value);}
+  update();
+ });
+ slug.addEventListener('input',()=>{slugWasEdited=true;slug.value=makeSlug(slug.value);update();});
+ [description,category,level,status].forEach(el=>{el.addEventListener('input',update);el.addEventListener('change',update)});
+ const themes=['green','blue','orange','purple','rose','teal'];
+ const themeInput=document.getElementById('bannerTheme');
+ function applyTheme(theme){
+  if(!themes.includes(theme)) theme='green';
+  themeInput.value=theme;
+  document.querySelectorAll('.colour-choice').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.theme===theme)));
+  document.getElementById('previewCover').className='course-cover cover cover--'+theme;
+ }
+ document.querySelectorAll('.colour-choice').forEach(button=>button.addEventListener('click',()=>applyTheme(button.dataset.theme)));
+ applyTheme(themeInput.value);
+ update();
+})();
+</script>
+{% endblock %}
