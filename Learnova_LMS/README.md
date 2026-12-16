@@ -1,62 +1,156 @@
-# Learnova LMS — Setup Guide
+<div align="center">
 
-Learnova is a Python Flask + MySQL Learning Management System. This repository contains the redesigned web interface, Flask backend, database setup script and the supplied Unit 5 PDF learning resources.
+# Learnova LMS
 
-## 1. What you need
+### Learn • Practice • Grow
 
-Install these before starting:
+A web-based Learning Management System built with Python Flask and MySQL.
+
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Open%20Learnova-16a34a?style=for-the-badge)](https://learnova-lms-uhfb.onrender.com)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![Flask](https://img.shields.io/badge/Flask-Web%20Framework-black?style=flat-square&logo=flask)](https://flask.palletsprojects.com/)
+[![MySQL](https://img.shields.io/badge/MySQL-Database-4479A1?style=flat-square&logo=mysql&logoColor=white)](https://www.mysql.com/)
+
+**[Visit the live Learnova website](https://learnova-lms-uhfb.onrender.com)**
+
+</div>
+
+---
+
+## Project overview
+
+Learnova is a Learning Management System (LMS) designed to bring course delivery, learning materials, quizzes, and student progress tracking into one web application. It provides role-based experiences for students and administrators.
+
+> **Live demo note:** The application is hosted on Render's free web-service plan. It may take a little time to wake up after a period of inactivity.
+
+## Preview
+
+Add screenshots of the actual running application to the `docs/screenshots/` folder in this repository, then replace the filenames below if yours differ.
+
+| Login page | Student dashboard |
+|---|---|
+| ![Learnova login page](docs/screenshots/login.png) | ![Learnova student dashboard](docs/screenshots/student-dashboard.png) |
+
+| Course learning page | Admin dashboard |
+|---|---|
+| ![Learnova course page](docs/screenshots/course-page.png) | ![Learnova admin dashboard](docs/screenshots/admin-dashboard.png) |
+
+*Screenshots are repository assets, not live captures. Add your own screenshots before publishing this section.*
+
+## Features
+
+### Student
+- Register and sign in using email and password.
+- Optional Google sign-in (when OAuth credentials are configured).
+- Browse published courses and enroll.
+- Access course units, lessons, videos, and downloadable learning materials.
+- Complete quizzes and assessments.
+- Track lesson completion and quiz results.
+- View course progress and completion information.
+
+### Administrator
+- Access a role-protected admin area.
+- Manage courses and course content.
+- Organize units, lessons, learning materials, and quizzes.
+- Manage users and course publishing status.
+- Preview student-facing course content where supported.
+
+### Application
+- Flask server-side application with Jinja templates.
+- MySQL database persistence.
+- Responsive HTML, CSS, and JavaScript interface.
+- Role-based access control.
+- Google OAuth integration when configured.
+
+## Technology stack
+
+| Layer | Technologies |
+|---|---|
+| Backend | Python, Flask |
+| Database | MySQL 8.0+ |
+| Frontend | HTML, CSS, JavaScript, Jinja |
+| Authentication | Flask sessions, Werkzeug password hashing, optional Google OAuth |
+| Deployment | Render (web application), Railway (MySQL database) |
+
+## Repository structure
+
+```text
+Learnova_LMS/
+├── app.py
+├── requirements.txt
+├── .env.example
+├── templates/
+├── static/
+│   ├── css/
+│   ├── js/
+│   └── uploads/
+│       └── lesson_materials/
+├── sql/
+│   └── Learnova_Master_Database_Setup.sql
+└── scripts/
+    └── check_database.py
+```
+
+The exact repository may contain additional supporting files and templates.
+
+## Run locally
+
+### 1. Requirements
+
+Install:
 
 - Python 3.10 or newer
 - MySQL Server 8.0 or newer
-- MySQL Workbench (recommended for running the SQL file)
+- MySQL Workbench (recommended)
 - Visual Studio Code (recommended)
-- Google Chrome or another modern browser
 
-## 2. Create the Learnova database
+### 2. Set up the database
 
 1. Start MySQL Server.
 2. Open MySQL Workbench and connect to your local MySQL instance.
 3. Open `sql/Learnova_Master_Database_Setup.sql`.
-4. Execute the entire script.
-5. Wait for the final verification queries to finish.
+4. Review the script and back up any existing database before running it.
+5. Execute the setup script and wait for its verification queries to finish.
 
-The master SQL creates the tables used by the Flask application and seeds the supplied course catalogue and learning content. It does not create an admin account or set a password.
+The supplied master SQL is intended for a fresh/clean Learnova database. It is not a general migration script for every older schema.
 
-**Important:** This is the consolidated fresh-install setup. Back up any existing `learnova_db` before running it against a database that already contains data. It is designed for a new/clean installation and uses `CREATE TABLE IF NOT EXISTS`; it is not a general migration tool for every older schema.
+### 3. Create your private environment file
 
-## 3. Create your private environment file
+In the same directory as `app.py`:
 
-1. In the same folder as `app.py`, copy `.env.example`.
+1. Copy `.env.example`.
 2. Rename the copy to `.env`.
-3. Open `.env` and fill in your own MySQL settings.
+3. Fill in your own local MySQL and optional Google OAuth settings.
 
-Example shape:
+Example:
 
 ```env
-FLASK_SECRET_KEY=put-a-long-random-value-here
+FLASK_SECRET_KEY=replace-with-a-long-random-secret
 FLASK_DEBUG=false
+
 MYSQL_HOST=127.0.0.1
 MYSQL_PORT=3306
 MYSQL_USER=your_mysql_username
 MYSQL_PASSWORD=your_mysql_password
 MYSQL_DATABASE=learnova_db
+
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 ```
 
-Generate a random Flask key with:
+Generate a random Flask secret key:
 
 ```powershell
 py -c "import secrets; print(secrets.token_hex(32))"
 ```
 
-Copy the generated value into `FLASK_SECRET_KEY`.
+Put the generated value in `FLASK_SECRET_KEY`.
 
-**Never upload `.env` to GitHub or send it to another person.** The repository includes only `.env.example`, which has placeholders.
+**Never commit `.env` or share its contents.** Commit `.env.example` with placeholders only.
 
-## 4. Install Python packages
+### 4. Install dependencies
 
-Open the project folder in VS Code. Open Terminal → New Terminal and run:
+Open a terminal in the folder containing `app.py` and run:
 
 ```powershell
 py -m venv .venv
@@ -65,56 +159,49 @@ py -m pip install --upgrade pip
 py -m pip install -r requirements.txt
 ```
 
-If PowerShell blocks virtual-environment activation, use Command Prompt or run the Python commands without activating the environment.
+If PowerShell blocks virtual-environment activation, use Command Prompt or run the Python commands with the environment's Python executable.
 
-## 5. Check the MySQL connection and schema
-
-After creating `.env` and installing packages, run:
+### 5. Check the database
 
 ```powershell
 py scripts/check_database.py
 ```
 
-A successful check reports:
+The check should report that the MySQL connection and schema are available. If it fails, verify that MySQL is running, the database exists, the SQL setup completed, and your `.env` values are correct.
 
-- MySQL connection: OK
-- Schema check: OK
+### 6. Configure Google sign-in (optional)
 
-If it fails, confirm MySQL Server is running, the database exists, the SQL setup completed, and the values in your private `.env` are correct.
-
-## 6. Configure Google sign-in (optional)
-
-Email/password login can be used without Google OAuth. To enable Google sign-in:
-
-1. Create or select a project in Google Cloud Console.
-2. Configure its OAuth consent screen.
-3. Create an OAuth Client ID for a Web application.
-4. Add this local redirect URI:
+1. Open Google Cloud Console.
+2. Create or select a project.
+3. Configure the OAuth consent screen.
+4. Create an OAuth Client ID for a Web application.
+5. Add this local authorized redirect URI:
 
    `http://127.0.0.1:5000/auth/google/callback`
 
-5. Put your own client ID and client secret in `.env`.
-6. Restart Flask.
+6. Put the Client ID and Client Secret in your private `.env`.
+7. Restart the Flask application.
 
-Do not put real Google credentials in the SQL file, source code or GitHub repository.
+For the deployed site, configure the deployed callback URI in Google Cloud and add the OAuth credentials as private environment variables in the hosting dashboard. Do not put credentials in this README, source code, or GitHub.
 
-## 7. Create an administrator account
+### 7. Create an administrator account
 
-1. Start Learnova and register an account using the normal registration page.
-2. In MySQL Workbench, run the following after replacing the email with the intended administrator's email:
+1. Register an account through Learnova's normal registration page.
+2. In MySQL Workbench, promote the intended account using its verified email:
 
 ```sql
 USE learnova_db;
+
 UPDATE users
 SET role = 'admin'
 WHERE email = 'your-admin-email@example.com';
 ```
 
-The public registration form creates student accounts. Admin promotion is a trusted database operation.
+Public registration creates student accounts. Administrator promotion is a trusted database operation. Verify the email and query result before making this change.
 
-## 8. Run the website
+### 8. Start Learnova
 
-From the folder containing `app.py`, run:
+From the directory containing `app.py`:
 
 ```powershell
 py app.py
@@ -124,72 +211,57 @@ Open:
 
 `http://127.0.0.1:5000`
 
-Stop the server with `Ctrl + C` in the terminal.
+Stop the development server with `Ctrl + C`.
 
-## 9. Course PDF resources
+## Deployment
 
-The 37 Unit 5 PDFs referenced by the master SQL are included under:
+The public demo is hosted at:
+
+**https://learnova-lms-uhfb.onrender.com**
+
+The current deployment uses Render for the Flask web service and Railway for MySQL. Production secrets must be configured in the hosting provider's environment-variable settings.
+
+The Render free service may spin down after inactivity, so the first request after a quiet period can be slower. The live demo is provided for demonstration and may not have uninterrupted availability.
+
+## Course learning resources
+
+The supplied Unit 5 PDF resources are stored under:
 
 `static/uploads/lesson_materials/`
 
-Keep this folder in place. The database stores relative paths to these files.
+Keep this folder in the project so that the relative file paths stored in the database can resolve. Additional learning materials uploaded through the admin interface are stored in the same area by the application.
 
-Other uploaded lesson materials are stored in the same directory when an administrator uploads them through the application.
+## Security and privacy
 
-## 10. GitHub privacy checklist
-
-Before pushing the project:
-
-- Keep `.env` private and local.
-- Commit `.env.example`, not `.env`.
-- Do not paste MySQL passwords or Google OAuth secrets into source files.
-- Keep the repository private if the project is intended only for supervisor review.
-- Review `git status` before `git push`.
-
-## Database integration notes
-
-The Flask application reads the following environment variables from `.env`:
-
-- `MYSQL_HOST`
-- `MYSQL_PORT`
-- `MYSQL_USER`
-- `MYSQL_PASSWORD`
-- `MYSQL_DATABASE`
-
-Its SQL statements use the tables created by `sql/Learnova_Master_Database_Setup.sql`. The helper `scripts/check_database.py` verifies a live MySQL connection and checks the required tables and key columns before you start the app.
-
-## Current supplied course status totals
-
-The supplied catalogue SQL defines 37 courses with these initial statuses:
-
-- 18 published
-- 17 coming soon
-- 2 draft
-
-This reflects the SQL seed files supplied for this handover. It is different from a previously discussed 27 published / 7 draft / 5 coming soon split, which totals 39 courses rather than 37.
+- Keep `.env` private and out of Git.
+- Use `.env.example` only for placeholder variable names.
+- Never commit database passwords, Flask secret keys, Google OAuth secrets, or other credentials.
+- Do not expose administrator credentials in screenshots or documentation.
+- Verify an account's email before promoting it to administrator.
+- Back up the database before running setup scripts against an existing database.
 
 ## Troubleshooting
 
-**MySQL access denied:** check the username and password in `.env`; do not put these values in GitHub.
+| Issue | What to check |
+|---|---|
+| MySQL access denied | Check the MySQL username, password, host, and port in `.env`. |
+| Unknown database | Confirm that `learnova_db` exists and the setup script completed. |
+| Table does not exist | Check the master SQL execution and run `py scripts/check_database.py`. |
+| Google sign-in fails | Check OAuth credentials and ensure the redirect URI exactly matches the configured callback. |
+| PDF or material does not open | Confirm the resource exists under `static/uploads/lesson_materials/` and its database path is correct. |
+| Port 5000 is already in use | Stop the other Flask process or use a free local port. |
+| First live visit is slow | The free hosting service may be waking from inactivity. |
 
-**Unknown database:** execute the master SQL in MySQL Workbench.
+## Project status
 
-**Table doesn't exist:** ensure the whole master SQL script completed without errors; then run `py scripts/check_database.py`.
+Learnova is deployed as a live demonstration. Features and availability may change as the project is maintained.
 
-**Google sign-in unavailable:** add your own OAuth values and confirm the redirect URI.
+---
 
-**Certificate PDF import error:** install dependencies again with `py -m pip install -r requirements.txt`; ReportLab is included in the requirements.
+<div align="center">
 
-**Port already in use:** stop the other Flask process or free port 5000 before starting Learnova again.
+**Learnova LMS** · Built with Python Flask and MySQL
 
-## What is included
+[Open Live Demo](https://learnova-lms-uhfb.onrender.com)
 
-- Flask backend: `app.py`
-- Jinja/HTML pages: `templates/`
-- CSS: `static/css/`
-- JavaScript: `static/js/`
-- MySQL master setup: `sql/Learnova_Master_Database_Setup.sql`
-- Unit 5 PDFs: `static/uploads/lesson_materials/`
-- Dependencies: `requirements.txt`
-- Safe environment template: `.env.example`
-- MySQL check utility: `scripts/check_database.py`
+</div>
