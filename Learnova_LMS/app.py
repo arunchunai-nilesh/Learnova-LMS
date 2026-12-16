@@ -2210,11 +2210,21 @@ def get_course_completion_metrics(cursor, user_id, course_id):
 @app.route("/course/<course_slug>")
 @role_required("student", "admin")
 def course_detail(course_slug):
-    """Load a published course and its curriculum for an enrolled student or admin."""
-    connection = get_db_connection()
-    cursor = connection.cursor(dictionary=True)
+    """
+    Load a course curriculum using batched queries.
+
+    The previous implementation queried lessons, materials, quizzes,
+    questions and options inside nested loops. This version loads each
+    related table in one query per course, avoiding the N+1 query problem.
+    """
+    connection = None
+    cursor = None
 
     try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+
+        # 1. Confirm course access first.
         if session.get("role") == "admin":
             cursor.execute(
                 "SELECT * FROM courses WHERE slug = %s",
@@ -2239,75 +2249,175 @@ def course_detail(course_slug):
         if not course:
             return render_template("access_denied.html"), 404
 
-        cursor.execute("""
+        # 2. Load all units for this course.
+        cursor.execute(
+            """
             SELECT id, title, description, sort_order
             FROM course_units
             WHERE course_id = %s
             ORDER BY sort_order, id
-        """, (course["id"],))
+            """,
+            (course["id"],)
+        )
         units = cursor.fetchall()
 
-        for unit in units:
-            cursor.execute("""
-                SELECT id, title, content, video_url, sort_order
+        unit_ids = [unit["id"] for unit in units]
+
+        # Attach empty child lists so courses with empty sections still render.
+        lessons_by_unit = {unit_id: [] for unit_id in unit_ids}
+        quizzes_by_unit = {unit_id: [] for unit_id in unit_ids}
+
+        # 3. Load all lessons in one query, not one query per unit.
+        lesson_ids = []
+        if unit_ids:
+            placeholders = ", ".join(["%s"] * len(unit_ids))
+            cursor.execute(
+                f"""
+                SELECT id, unit_id, title, content, video_url, sort_order
                 FROM lessons
-                WHERE unit_id = %s
-                ORDER BY sort_order, id
-            """, (unit["id"],))
-            unit["lessons"] = cursor.fetchall()
-            for lesson in unit["lessons"]:
-                cursor.execute("""
-                    SELECT id, title, original_name, file_path, file_type, file_size
-                    FROM lesson_materials WHERE lesson_id=%s ORDER BY sort_order, id
-                """, (lesson["id"],))
-                lesson["materials"] = cursor.fetchall()
+                WHERE unit_id IN ({placeholders})
+                ORDER BY unit_id, sort_order, id
+                """,
+                tuple(unit_ids)
+            )
+            lessons = cursor.fetchall()
+            for lesson in lessons:
+                lesson["materials"] = []
+                lessons_by_unit[lesson["unit_id"]].append(lesson)
+                lesson_ids.append(lesson["id"])
+        else:
+            lessons = []
 
-            cursor.execute("""
-                SELECT id, title, pass_mark
+        # 4. Load every lesson's materials in one query.
+        if lesson_ids:
+            placeholders = ", ".join(["%s"] * len(lesson_ids))
+            cursor.execute(
+                f"""
+                SELECT id, lesson_id, title, original_name,
+                       file_path, file_type, file_size
+                FROM lesson_materials
+                WHERE lesson_id IN ({placeholders})
+                ORDER BY lesson_id, sort_order, id
+                """,
+                tuple(lesson_ids)
+            )
+            materials = cursor.fetchall()
+
+            materials_by_lesson = {lesson_id: [] for lesson_id in lesson_ids}
+            for material in materials:
+                materials_by_lesson[material["lesson_id"]].append(material)
+
+            for lesson in lessons:
+                lesson["materials"] = materials_by_lesson.get(lesson["id"], [])
+
+        # 5. Load all quizzes for the course's units in one query.
+        quiz_ids = []
+        if unit_ids:
+            placeholders = ", ".join(["%s"] * len(unit_ids))
+            cursor.execute(
+                f"""
+                SELECT id, unit_id, title, pass_mark
                 FROM quizzes
-                WHERE unit_id = %s
-                ORDER BY id
-            """, (unit["id"],))
-            unit["quizzes"] = cursor.fetchall()
+                WHERE unit_id IN ({placeholders})
+                ORDER BY unit_id, id
+                """,
+                tuple(unit_ids)
+            )
+            quizzes = cursor.fetchall()
+            for quiz in quizzes:
+                quiz["questions"] = []
+                quizzes_by_unit[quiz["unit_id"]].append(quiz)
+                quiz_ids.append(quiz["id"])
+        else:
+            quizzes = []
 
-            for quiz in unit["quizzes"]:
-                cursor.execute("""
-                    SELECT id, question_text, points
-                    FROM quiz_questions
-                    WHERE quiz_id = %s
-                    ORDER BY sort_order, id
-                """, (quiz["id"],))
-                quiz["questions"] = cursor.fetchall()
+        # 6. Load all quiz questions in one query.
+        question_ids = []
+        if quiz_ids:
+            placeholders = ", ".join(["%s"] * len(quiz_ids))
+            cursor.execute(
+                f"""
+                SELECT id, quiz_id, question_text, points
+                FROM quiz_questions
+                WHERE quiz_id IN ({placeholders})
+                ORDER BY quiz_id, sort_order, id
+                """,
+                tuple(quiz_ids)
+            )
+            questions = cursor.fetchall()
 
-                for question in quiz["questions"]:
-                    # Never send is_correct to the browser.
-                    cursor.execute("""
-                        SELECT id, option_text
-                        FROM quiz_options
-                        WHERE question_id = %s
-                        ORDER BY id
-                    """, (question["id"],))
-                    question["options"] = cursor.fetchall()
+            questions_by_quiz = {quiz_id: [] for quiz_id in quiz_ids}
+            for question in questions:
+                question["options"] = []
+                questions_by_quiz[question["quiz_id"]].append(question)
+                question_ids.append(question["id"])
 
+            for quiz in quizzes:
+                quiz["questions"] = questions_by_quiz.get(quiz["id"], [])
+        else:
+            questions = []
+
+        # 7. Load all answer options in one query.
+        # Do not select is_correct; the correct answers must remain server-side.
+        if question_ids:
+            placeholders = ", ".join(["%s"] * len(question_ids))
+            cursor.execute(
+                f"""
+                SELECT id, question_id, option_text
+                FROM quiz_options
+                WHERE question_id IN ({placeholders})
+                ORDER BY question_id, id
+                """,
+                tuple(question_ids)
+            )
+            options = cursor.fetchall()
+
+            options_by_question = {question_id: [] for question_id in question_ids}
+            for option in options:
+                options_by_question[option["question_id"]].append(option)
+
+            for question in questions:
+                question["options"] = options_by_question.get(question["id"], [])
+
+        # Attach lessons and quizzes to their parent units.
+        for unit in units:
+            unit["lessons"] = lessons_by_unit.get(unit["id"], [])
+            unit["quizzes"] = quizzes_by_unit.get(unit["id"], [])
+
+        # 8. Load this student's progress in two queries.
         completed_lesson_ids = []
         passed_quiz_ids = []
+
         if session.get("role") == "student":
-            cursor.execute("""
+            cursor.execute(
+                """
                 SELECT lp.lesson_id
                 FROM lesson_progress lp
                 JOIN lessons l ON l.id = lp.lesson_id
                 JOIN course_units u ON u.id = l.unit_id
                 WHERE lp.user_id = %s AND u.course_id = %s
-            """, (session["user_id"], course["id"]))
-            completed_lesson_ids = [row["lesson_id"] for row in cursor.fetchall()]
-            cursor.execute("""
+                """,
+                (session["user_id"], course["id"])
+            )
+            completed_lesson_ids = [
+                row["lesson_id"] for row in cursor.fetchall()
+            ]
+
+            cursor.execute(
+                """
                 SELECT DISTINCT q.id AS quiz_id
                 FROM quizzes q
                 JOIN course_units u ON u.id = q.unit_id
                 JOIN quiz_attempts qa ON qa.quiz_id = q.id
-                WHERE u.course_id = %s AND qa.user_id = %s AND qa.passed = 1
-            """, (course["id"], session["user_id"]))
-            passed_quiz_ids = [row["quiz_id"] for row in cursor.fetchall()]
+                WHERE u.course_id = %s
+                  AND qa.user_id = %s
+                  AND qa.passed = 1
+                """,
+                (course["id"], session["user_id"])
+            )
+            passed_quiz_ids = [
+                row["quiz_id"] for row in cursor.fetchall()
+            ]
 
         return render_template(
             "student_course.html",
@@ -2316,13 +2426,17 @@ def course_detail(course_slug):
             completed_lesson_ids=completed_lesson_ids,
             passed_quiz_ids=passed_quiz_ids
         )
+
     except MySQLError:
         app.logger.exception("Could not load course")
         flash("The course could not be loaded. Please try again.", "error")
         return redirect(url_for("student_dashboard"))
+
     finally:
-        cursor.close()
-        connection.close()
+        if cursor:
+            cursor.close()
+        if connection and connection.is_connected():
+            connection.close()
 
 
 # --------------------------------------------------
